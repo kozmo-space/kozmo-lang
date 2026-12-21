@@ -1,0 +1,38 @@
+// KozmoLang v2.5 - Canli Roket Yorunge ve Telemetri Radari
+pencere_ac("Kozmo Space - Canli Roket Telemetri Radari", 700, 450, "#090d16")
+
+degisken x = 50
+degisken y = 400
+degisken vx = 6.5
+degisken vy = -14.0
+degisken adim = 0
+
+dongu (adim < 95) {
+    ekran_temizle()
+    cizgi_ciz(0, 410, 700, 410, "#1e293b", 3)
+    yazi_ciz(20, 25, "KOZMO-X1 TELEMETRI RADARI", "#38bdf8", 14)
+
+    x = x + vx
+    y = y + vy
+    vy = vy + 0.28
+
+    degisken irtifa = 400 - y
+    eger (irtifa < 0) {
+        irtifa = 0
+        y = 400
+    }
+
+    yazi_ciz(20, 55, "Irtifa: " + metin(irtifa) + " m", "#00ffcc", 12)
+    yazi_ciz(20, 80, "Dikey Hiz: " + metin(vy * -1) + " m/s", "#facc15", 12)
+
+    daire_ciz(x, y, 8, "#ff4d4d")
+    daire_ciz(x - vx, y - vy, 4, "#fb923c")
+
+    ekran_guncelle()
+    bekle_ms(30)
+    adim = adim + 1
+}
+
+yazi_ciz(220, 220, "GOREV TAMAMLANDI!", "#22c55e", 18)
+ekran_guncelle()
+bekle_ms(2500)
