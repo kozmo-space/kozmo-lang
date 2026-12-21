@@ -1,0 +1,23 @@
+// KozmoLang v2.5 - CanSat Model Uydu Telemetri Simulatoru
+gorev telemetri_olustur(adim, basinc) {
+    degisken irtifa = irtifa_hesapla(basinc)
+    degisken paket = "PAKET#" + adim + " | Irtifa: " + irtifa + "m | Zaman: " + zaman_damgasi()
+    dondur paket
+}
+
+degisken sensor_verileri = [1013.25, 1005.0, 992.4, 980.1, 965.8, 950.2]
+degisken i = 0
+degisken toplam = uzunluk(sensor_verileri)
+
+yazdir("=== KOZMO SPACE CANSAT SIMULATORU ===")
+
+dongu (i < toplam) {
+    degisken veri = telemetri_olustur(i + 1, sensor_verileri[i])
+    yazdir(veri)
+    udp_gonder("127.0.0.1", 5005, veri)
+    bekle_ms(200)
+    i = i + 1
+}
+
+dosya_yaz("ucus_kaydi.txt", "Maksimum irtifa: " + irtifa_hesapla(sensor_verileri[toplam - 1]) + " metre")
+yazdir("Ucus kaydi 'ucus_kaydi.txt' dosyasina kaydedildi!")
