@@ -1,0 +1,21 @@
+// KozmoLang v2.5 - 3D Yorunge ve Hiz Vektoru Hesaplayici
+gorev kinetik_enerji(kutle, hiz) {
+    degisken enerji = 0.5 * kutle * (hiz * hiz)
+    dondur enerji
+}
+
+degisken yer_x = 0
+degisken yer_y = 0
+degisken yer_z = 0
+
+degisken roket_x = 120
+degisken roket_y = 450
+degisken roket_z = 80
+
+degisken kus_ucusu = mesafe_3d(yer_x, yer_y, yer_z, roket_x, roket_y, roket_z)
+degisken toplam_hiz = hiz_vektoru(45.0, 180.0, 12.0)
+degisken enerji = kinetik_enerji(15.5, toplam_hiz)
+
+yazdir("Yer Istasyonuna 3D Mesafe: " + kus_ucusu + " metre")
+yazdir("Toplam Hiz Vektoru: " + toplam_hiz + " m/s")
+yazdir("Roket Kinetik Enerjisi: " + enerji + " Joule")
