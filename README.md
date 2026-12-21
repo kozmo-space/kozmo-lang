@@ -1,2 +1,91 @@
-# kozmo-lang
-KozmoLang (.kozmo) — Aerospace, Telemetry &amp; System Programming Language designed by Kozmo Space
+# 🚀 KozmoLang (`.kozmo`) v2.5
+
+**Aerospace, Telemetry & System Programming Language designed by [Kozmo Space](https://github.com/kozmo-space)**  
+*Havacılık, Telemetri ve Sistem Programlama Dili*
+
+---
+
+## 🇹🇷 Türkçe Dokümantasyon
+
+**KozmoLang**, roket sistemleri, model uydular (CanSat), yer istasyonları ve eğitim amaçlı simülasyonlar için sıfırdan tasarlanmış; **harici bağımlılık gerektirmeyen (zero-dependency)**, hem yorumlayıcı (interpreter) hem de bağımsız uygulama paketleyici (`paketle`) özelliklerine sahip Türkçe sözdizimli bir programlama dilidir.
+
+### ✨ Öne Çıkan Özellikler
+* **Sıfır Kurulum (Zero-Dependency):** Yalnızca standart Python 3 ile çalışır; harici kütüphane veya karmaşık derleyici kurulumu gerektirmez.
+* **Yerleşik Havacılık & Fizik Motoru:** Barometrik basınçtan irtifa hesaplama (`irtifa_hesapla`), 3D öklid mesafesi (`mesafe_3d`) ve hız vektörü (`hiz_vektoru`) fonksiyonları dilin içine gömülüdür.
+* **Gerçek Zamanlı UDP Telemetri:** Tek satırda yer istasyonlarına UDP paketi gönderebilen (`udp_gonder`) yerleşik ağ arayüzü.
+* **2D Grafik & Telemetri Radar Penceresi:** Canlı roket yörüngesi ve sensör verilerini görselleştirmek için yerleşik çizim motoru (`pencere_ac`, `daire_ciz`, `cizgi_ciz`, `yazi_ciz`).
+* **Tek Dosya Paketleme:** Yazılan `.kozmo` projelerini taşınabilir `.pyz` uygulamalarına dönüştürme.
+
+### ⚡ Kurulum ve Kullanım
+
+Repoyu bilgisayarınıza indirin ve terminalden doğrudan çalıştırın:
+
+```bash
+git clone https://github.com/kozmo-space/kozmo-lang
+cd kozmo-lang
+
+# Kodu anında çalıştırmak için:
+python kozmo.py ornekler/roket_radar.kozmo
+
+# Bağımsız çalıştırılabilir paket (.pyz) üretmek için:
+python kozmo.py paketle ornekler/cansat_sim.kozmo
+```
+
+### 📖 Temel Sözdizimi (Syntax)
+
+```text
+// Değişken ve Liste Tanımlama
+degisken roket = "KOZMO-X1"
+degisken basinclar = [1013.25, 995.4, 980.1]
+
+// Kullanıcı Tanımlı Görev (Fonksiyon)
+gorev irtifa_raporu(basinc) {
+    degisken h = irtifa_hesapla(basinc)
+    dondur "Irtifa: " + metin(h) + " metre"
+}
+
+// Koşul ve Döngü Yapıları
+degisken i = 0
+dongu (i < uzunluk(basinclar)) {
+    degisken mesaj = irtifa_raporu(basinclar[i])
+    yazdir(mesaj)
+    udp_gonder("127.0.0.1", 5005, mesaj)
+    i = i + 1
+}
+```
+
+### 🛠 Yerleşik Standart Kütüphane Fonksiyonları
+
+| Kategori | Fonksiyonlar | Açıklama |
+| :--- | :--- | :--- |
+| **Sistem & G/Ç** | `yazdir()`, `girdi()`, `bekle_ms()`, `zaman_damgasi()` | Konsol çıktısı, kullanıcı girdisi ve milisaniye hassasiyetli zamanlama. |
+| **Dosya & Veri** | `dosya_yaz()`, `dosya_oku()`, `uzunluk()`, `ekle()` | Uçuş kaydı (log) oluşturma ve liste/dizi yönetimi. |
+| **Havacılık & Fizik** | `irtifa_hesapla()`, `mesafe_3d()`, `hiz_vektoru()` | Uluslararası barometrik formül ile irtifa ve 3D uzay matematiği. |
+| **Ağ & Telemetri** | `udp_gonder(ip, port, veri)` | Yer istasyonu yazılımlarına doğrudan UDP veri paketi iletimi. |
+| **2D Grafik & Radar** | `pencere_ac()`, `ekran_temizle()`, `daire_ciz()`, `cizgi_ciz()`, `yazi_ciz()`, `ekran_guncelle()` | Harici kütüphane olmadan canlı telemetri ekranı ve 2D simülasyon çizimi. |
+
+---
+
+## 🇬🇧 English Documentation
+
+**KozmoLang (`.kozmo`)** is an open-source, Turkish-syntax programming language and lightweight runtime engine built from scratch by **[Kozmo Space](https://github.com/kozmo-space)** for aerospace simulations, CanSat telemetry, ground stations, and educational R&D.
+
+### Quick Start
+```bash
+# Run a .kozmo script directly
+python kozmo.py ornekler/roket_radar.kozmo
+
+# Bundle into a standalone portable archive (.pyz)
+python kozmo.py paketle ornekler/cansat_sim.kozmo
+```
+
+### 📂 Examples (`ornekler/`)
+* **`roket_radar.kozmo`:** Real-time 2D rocket trajectory and gravity simulation window.
+* **`cansat_sim.kozmo`:** CanSat telemetry packet generator with UDP transmission and flight log output.
+* **`fizik_hesap.kozmo`:** 3D Euclidean distance, velocity vector, and kinetic energy calculator.
+
+---
+
+### 👨‍💻 Geliştirici / Author
+* **Founder & Lead Developer:** [@kozmonot20](https://github.com) — **Kozmo Space**
+* **License:** [MIT License](LICENSE)
