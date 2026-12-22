@@ -659,3 +659,568 @@ def baslat_mars_ucus(baslangic_irtifa=40.0, yercekimi=3.72, batarya=100.0, udp_p
     finally:
         sock.close()
     return True
+
+
+def baslat_siber_arena(zorluk=1, udp_port=5005):
+    """Standart kutuphanelerle calisan retro 3D lazer-tag arenasini baslatir."""
+    GENISLIK, YUKSEKLIK = 960, 600
+    ISIN_SAYISI = 180
+    FOV = math.radians(66)
+    HARITA = [
+        "#################",
+        "#.......#.......#",
+        "#.###...#...###.#",
+        "#...C.......C...#",
+        "#...#..###..#...#",
+        "#......#........#",
+        "###.#..#..#.#####",
+        "#...#.....#.....#",
+        "#..C...#...C....#",
+        "#...#.....#.....#",
+        "#####.#..#.######",
+        "#......#........#",
+        "#...#..###..#...#",
+        "#...C.......C...#",
+        "#.###...#...###.#",
+        "#.......#.......#",
+        "#################",
+    ]
+    zorluk = max(1, min(10, int(zorluk)))
+    udp_port = int(udp_port)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+    root = tk.Tk()
+    root.title("KozmoLang - Siber Lazer-Tag Arena")
+    canvas = tk.Canvas(
+        root, width=GENISLIK, height=YUKSEKLIK, bg="#101722",
+        highlightthickness=0, cursor="none"
+    )
+    canvas.pack()
+    canvas.focus_set()
+
+    tuslar = set()
+    fare_kilitli = [True]
+    fare_merkezleme = [False]
+    ates_tuslu = [False]
+    zaman = [time.time()]
+    udp_hata_gosterildi = [False]
+    durum = {}
+
+    def hucre(x, z):
+        ix, iz = int(x), int(z)
+        if iz < 0 or iz >= len(HARITA) or ix < 0 or ix >= len(HARITA[iz]):
+            return "#"
+        return HARITA[iz][ix]
+
+    def duvar_mi(x, z):
+        return hucre(x, z) in ("#", "C")
+
+    def sinirla(deger, alt, ust):
+        return max(alt, min(ust, deger))
+
+    def gorus_hatti(x1, z1, x2, z2):
+        dx, dz = x2 - x1, z2 - z1
+        adim = max(1, int(math.hypot(dx, dz) * 12))
+        for i in range(1, adim):
+            t = i / adim
+            if duvar_mi(x1 + dx * t, z1 + dz * t):
+                return False
+        return True
+
+    def acik_noktalar():
+        return [
+            (x + 0.5, z + 0.5)
+            for z, satir in enumerate(HARITA)
+            for x, karakter in enumerate(satir)
+            if karakter == "."
+        ]
+
+    def guvenli_nokta(merkez=None, uzaklik=4.0):
+        noktalar = acik_noktalar()
+        if merkez:
+            uygun = [
+                p for p in noktalar
+                if math.hypot(p[0] - merkez[0], p[1] - merkez[1]) >= uzaklik
+            ]
+            if uygun:
+                noktalar = uygun
+        return random.choice(noktalar)
+
+    def raundu_baslat(yeni_oyuncu=False):
+        if yeni_oyuncu:
+            durum.update({
+                "x": 1.5, "z": 1.5, "aci": 0.0, "vx": 0.0, "vz": 0.0,
+                "kalkan": 100.0, "enerji": 100.0, "puan": 0,
+                "raunt": 1, "lazer_modu": 1, "geri_tepm": 0.0,
+                "vuruldu": 0.0, "hasar_flasti": 0.0, "isigin_atesi": 0.0,
+                "bitti": False, "mesaj": "",
+            })
+        else:
+            durum["raunt"] += 1
+            durum["enerji"] = min(100.0, durum["enerji"] + 30.0)
+            durum["mesaj"] = f"RAUNT {durum['raunt']} - DRONLAR GELIYOR"
+        adet = min(18, 2 + zorluk + durum["raunt"] - 1)
+        durum["botlar"] = []
+        for _ in range(adet):
+            bx, bz = guvenli_nokta((durum["x"], durum["z"]), 7.0)
+            durum["botlar"].append({
+                "x": bx, "z": bz, "can": 100.0, "yan": random.choice((-1, 1)),
+                "ates_suresi": random.uniform(0.5, 1.8),
+                "devriye": random.uniform(0, math.tau),
+            })
+        durum["kupeler"] = []
+        for _ in range(3):
+            px, pz = guvenli_nokta((durum["x"], durum["z"]), 3.0)
+            durum["kupeler"].append({
+                "x": px, "z": pz, "tip": random.choice(("enerji", "kalkan")),
+                "faz": random.random() * math.tau,
+            })
+
+    raundu_baslat(yeni_oyuncu=True)
+
+    def fareyi_kilitle():
+        if not fare_kilitli[0]:
+            return
+        fare_merkezleme[0] = True
+        try:
+            canvas.event_generate(
+                "<Motion>", warp=True, x=GENISLIK // 2, y=YUKSEKLIK // 2
+            )
+        finally:
+            root.after_idle(lambda: fare_merkezleme.__setitem__(0, False))
+
+    def fare_hareketi(event):
+        if fare_merkezleme[0] or not fare_kilitli[0]:
+            return
+        dx = event.x - GENISLIK // 2
+        if dx:
+            durum["aci"] = (durum["aci"] + dx * 0.0028) % math.tau
+            fareyi_kilitle()
+
+    def fare_kilidi_degistir():
+        fare_kilitli[0] = not fare_kilitli[0]
+        canvas.config(cursor="none" if fare_kilitli[0] else "")
+        if fare_kilitli[0]:
+            fareyi_kilitle()
+
+    def tus_bas(event):
+        tus = event.keysym.lower()
+        if tus == "escape":
+            fare_kilidi_degistir()
+            return
+        if tus in ("1", "2"):
+            durum["lazer_modu"] = int(tus)
+        elif tus == "r":
+            raundu_baslat(yeni_oyuncu=True)
+        elif tus == "space":
+            ates_tuslu[0] = True
+        tuslar.add(tus)
+
+    def tus_birak(event):
+        tus = event.keysym.lower()
+        tuslar.discard(tus)
+        if tus == "space":
+            ates_tuslu[0] = False
+
+    def sol_tik(_event):
+        ates_tuslu[0] = True
+
+    def sol_tik_birak(_event):
+        ates_tuslu[0] = False
+
+    def sag_tik(_event):
+        durum["lazer_modu"] = 2 if durum["lazer_modu"] == 1 else 1
+
+    root.bind("<KeyPress>", tus_bas)
+    root.bind("<KeyRelease>", tus_birak)
+    canvas.bind("<Motion>", fare_hareketi)
+    canvas.bind("<Button-1>", sol_tik)
+    canvas.bind("<ButtonRelease-1>", sol_tik_birak)
+    canvas.bind("<Button-3>", sag_tik)
+    root.bind("<FocusIn>", lambda _e: fareyi_kilitle() if fare_kilitli[0] else None)
+
+    def ates_et():
+        if durum["bitti"] or durum["enerji"] < (3 if durum["lazer_modu"] == 1 else 18):
+            return
+        mod = durum["lazer_modu"]
+        durum["enerji"] -= 3 if mod == 1 else 18
+        durum["geri_tepm"] = 1.0 if mod == 1 else 2.8
+        durum["isigin_atesi"] = 0.12 if mod == 1 else 0.24
+        menzil = math.inf
+        hedef_bot = None
+        for bot in durum["botlar"]:
+            dx, dz = bot["x"] - durum["x"], bot["z"] - durum["z"]
+            uzaklik = math.hypot(dx, dz)
+            fark = (math.atan2(dx, dz) - durum["aci"] + math.pi) % math.tau - math.pi
+            tolerans = max(0.025, math.atan2(0.34, uzaklik))
+            if uzaklik < menzil and abs(fark) < tolerans and gorus_hatti(
+                durum["x"], durum["z"], bot["x"], bot["z"]
+            ):
+                menzil, hedef_bot = uzaklik, bot
+        if hedef_bot:
+            hedef_bot["can"] -= 30 if mod == 1 else 100
+            durum["vuruldu"] = 0.18
+            if hedef_bot["can"] <= 0:
+                durum["botlar"].remove(hedef_bot)
+                durum["puan"] += 100 if mod == 1 else 160
+                durum["mesaj"] = "DRON ETKISIZ - +PUAN"
+
+    def isin_mesafesi(aci):
+        dx, dz = math.sin(aci), math.cos(aci)
+        hucre_x, hucre_z = int(durum["x"]), int(durum["z"])
+        delta_x = abs(1.0 / dx) if abs(dx) > 1e-12 else 1e30
+        delta_z = abs(1.0 / dz) if abs(dz) > 1e-12 else 1e30
+        adim_x = 1 if dx >= 0 else -1
+        adim_z = 1 if dz >= 0 else -1
+        yan_x = (hucre_x + 1 - durum["x"]) * delta_x if dx >= 0 else (durum["x"] - hucre_x) * delta_x
+        yan_z = (hucre_z + 1 - durum["z"]) * delta_z if dz >= 0 else (durum["z"] - hucre_z) * delta_z
+        x_yuzu = False
+        for _ in range(64):
+            if yan_x < yan_z:
+                uzaklik = yan_x
+                yan_x += delta_x
+                hucre_x += adim_x
+                x_yuzu = True
+            else:
+                uzaklik = yan_z
+                yan_z += delta_z
+                hucre_z += adim_z
+                x_yuzu = False
+            tip = hucre(hucre_x, hucre_z)
+            if tip in ("#", "C"):
+                return uzaklik, tip, x_yuzu
+        return 64.0, "#", False
+
+    def dunya_objelerini_ciz(derinlikler):
+        nesneler = []
+        for bot in durum["botlar"]:
+            nesneler.append((bot["x"], bot["z"], "bot", bot))
+        for kupe in durum["kupeler"]:
+            nesneler.append((kupe["x"], kupe["z"], kupe["tip"], kupe))
+        nesneler.sort(
+            key=lambda n: (n[0] - durum["x"]) ** 2 + (n[1] - durum["z"]) ** 2,
+            reverse=True
+        )
+        for ox, oz, tip, nesne in nesneler:
+            dx, dz = ox - durum["x"], oz - durum["z"]
+            ileri = dx * math.sin(durum["aci"]) + dz * math.cos(durum["aci"])
+            yan = dx * math.cos(durum["aci"]) - dz * math.sin(durum["aci"])
+            if ileri <= 0.15:
+                continue
+            ekran_x = GENISLIK / 2 + yan * (GENISLIK / 2) / (ileri * math.tan(FOV / 2))
+            if ekran_x < -70 or ekran_x > GENISLIK + 70:
+                continue
+            kolon = max(0, min(ISIN_SAYISI - 1, int(ekran_x / GENISLIK * ISIN_SAYISI)))
+            if ileri >= derinlikler[kolon]:
+                continue
+            boy = sinirla(410 / ileri, 5, 430)
+            genislik = max(4, boy * (0.46 if tip == "bot" else 0.3))
+            taban_y = YUKSEKLIK / 2 + boy * 0.45
+            sol, sag = ekran_x - genislik / 2, ekran_x + genislik / 2
+            if tip == "bot":
+                yukari = taban_y - boy * 0.94
+                renk = "#ff365c" if nesne["can"] > 30 else "#ff9f43"
+                canvas.create_polygon(
+                    ekran_x, yukari, sag, yukari + boy * 0.24,
+                    sag * 0.98, taban_y, sol * 1.02, taban_y,
+                    sol, yukari + boy * 0.24,
+                    fill="#501b31", outline=renk, width=2
+                )
+                canvas.create_oval(
+                    ekran_x - genislik * 0.19, yukari + boy * 0.16,
+                    ekran_x + genislik * 0.19, yukari + boy * 0.42,
+                    fill="#ffb5a7", outline=renk
+                )
+                canvas.create_line(
+                    sol, yukari + boy * 0.54, sag, yukari + boy * 0.54,
+                    fill="#ffe082", width=max(1, int(boy * 0.035))
+                )
+            else:
+                renk = "#32e6ff" if tip == "enerji" else "#8cff7a"
+                yaricap = max(3, genislik * 0.45)
+                y = taban_y - boy * 0.25 + math.sin(nesne["faz"]) * 3
+                canvas.create_oval(
+                    ekran_x - yaricap, y - yaricap, ekran_x + yaricap, y + yaricap,
+                    fill=renk, outline="#ffffff", width=2
+                )
+                canvas.create_line(ekran_x - yaricap * 1.5, y, ekran_x + yaricap * 1.5, y, fill="#ffffff")
+
+    def radar_ciz():
+        merkez_x, merkez_y, yari = GENISLIK - 100, 100, 76
+        canvas.create_oval(
+            merkez_x - yari, merkez_y - yari, merkez_x + yari, merkez_y + yari,
+            fill="#07151b", outline="#36e6c2", width=2
+        )
+        olcek = yari / 8.5
+        for z, satir in enumerate(HARITA):
+            for x, karakter in enumerate(satir):
+                if karakter in ("#", "C"):
+                    rx = merkez_x + (x + 0.5 - durum["x"]) * olcek
+                    rz = merkez_y + (z + 0.5 - durum["z"]) * olcek
+                    if abs(rx - merkez_x) < yari and abs(rz - merkez_y) < yari:
+                        renk = "#ff923d" if karakter == "C" else "#41616b"
+                        canvas.create_rectangle(rx - 1.5, rz - 1.5, rx + 1.5, rz + 1.5, fill=renk, outline="")
+        for bot in durum["botlar"]:
+            rx = merkez_x + (bot["x"] - durum["x"]) * olcek
+            rz = merkez_y + (bot["z"] - durum["z"]) * olcek
+            if abs(rx - merkez_x) < yari and abs(rz - merkez_y) < yari:
+                canvas.create_oval(rx - 3, rz - 3, rx + 3, rz + 3, fill="#ff365c", outline="")
+        for kupe in durum["kupeler"]:
+            rx = merkez_x + (kupe["x"] - durum["x"]) * olcek
+            rz = merkez_y + (kupe["z"] - durum["z"]) * olcek
+            canvas.create_rectangle(rx - 2, rz - 2, rx + 2, rz + 2, fill="#32e6ff", outline="")
+        dx, dz = math.sin(durum["aci"]), math.cos(durum["aci"])
+        canvas.create_line(
+            merkez_x, merkez_y, merkez_x + dx * 18, merkez_y + dz * 18,
+            fill="#f3ff83", width=2, arrow=tk.LAST
+        )
+        canvas.create_text(merkez_x, merkez_y + yari + 12, text="ARENA RADARI", fill="#36e6c2", font=("monospace", 8, "bold"))
+
+    def dongu():
+        simdi = time.time()
+        dt = max(0.001, min(0.05, simdi - zaman[0]))
+        zaman[0] = simdi
+        if durum["bitti"]:
+            pass
+        else:
+            if "q" in tuslar or "left" in tuslar:
+                durum["aci"] = (durum["aci"] - 1.8 * dt) % math.tau
+            if "e" in tuslar or "right" in tuslar:
+                durum["aci"] = (durum["aci"] + 1.8 * dt) % math.tau
+
+            ileri_girdi = int("w" in tuslar) - int("s" in tuslar)
+            yan_girdi = int("d" in tuslar) - int("a" in tuslar)
+            uzunluk = math.hypot(ileri_girdi, yan_girdi)
+            if uzunluk:
+                ileri_girdi, yan_girdi = ileri_girdi / uzunluk, yan_girdi / uzunluk
+            sin_a, cos_a = math.sin(durum["aci"]), math.cos(durum["aci"])
+            hedef_vx = (sin_a * ileri_girdi + cos_a * yan_girdi) * 4.4
+            hedef_vz = (cos_a * ileri_girdi - sin_a * yan_girdi) * 4.4
+            hizlanma = min(1.0, 12.0 * dt)
+            durum["vx"] += (hedef_vx - durum["vx"]) * hizlanma
+            durum["vz"] += (hedef_vz - durum["vz"]) * hizlanma
+            yeni_x = durum["x"] + durum["vx"] * dt
+            yeni_z = durum["z"] + durum["vz"] * dt
+            if not any(duvar_mi(yeni_x + ox, durum["z"] + oz) for ox, oz in ((-0.18, -0.18), (0.18, -0.18), (-0.18, 0.18), (0.18, 0.18))):
+                durum["x"] = yeni_x
+            else:
+                durum["vx"] = 0.0
+            if not any(duvar_mi(durum["x"] + ox, yeni_z + oz) for ox, oz in ((-0.18, -0.18), (0.18, -0.18), (-0.18, 0.18), (0.18, 0.18))):
+                durum["z"] = yeni_z
+            else:
+                durum["vz"] = 0.0
+
+            if ates_tuslu[0] and simdi - durum.get("son_atis", 0) >= (0.18 if durum["lazer_modu"] == 1 else 0.75):
+                durum["son_atis"] = simdi
+                ates_et()
+            durum["enerji"] = min(100.0, durum["enerji"] + 1.1 * dt)
+            durum["geri_tepm"] = max(0.0, durum["geri_tepm"] - 5.5 * dt)
+            durum["vuruldu"] = max(0.0, durum["vuruldu"] - dt)
+            durum["hasar_flasti"] = max(0.0, durum["hasar_flasti"] - dt)
+            durum["isigin_atesi"] = max(0.0, durum["isigin_atesi"] - dt)
+
+            for bot in durum["botlar"]:
+                dx, dz = durum["x"] - bot["x"], durum["z"] - bot["z"]
+                uzaklik = math.hypot(dx, dz)
+                hedef_aci = math.atan2(dx, dz)
+                goruyor = uzaklik < 13 and gorus_hatti(bot["x"], bot["z"], durum["x"], durum["z"])
+                if goruyor:
+                    bot["devriye"] = math.atan2(dz, dx)
+                    hiz = 0.7 + min(1.3, durum["raunt"] * 0.055) + zorluk * 0.035
+                    bot["ates_suresi"] -= dt
+                    yan_x, yan_z = math.cos(hedef_aci), -math.sin(hedef_aci)
+                    yana = bot["yan"] * hiz * (0.72 if uzaklik < 5 else 1.0)
+                    yaklas = hiz * 0.22 if uzaklik > 6 else -hiz * 0.08
+                    nx = bot["x"] + (math.sin(hedef_aci) * yaklas + yan_x * yana) * dt
+                    nz = bot["z"] + (math.cos(hedef_aci) * yaklas + yan_z * yana) * dt
+                    if not duvar_mi(nx, nz):
+                        bot["x"], bot["z"] = nx, nz
+                    else:
+                        bot["yan"] *= -1
+                    if bot["ates_suresi"] <= 0:
+                        bot["ates_suresi"] = random.uniform(1.0, 1.7) / (1 + durum["raunt"] * 0.035)
+                        if random.random() < 0.24 + min(0.2, zorluk * 0.025):
+                            durum["kalkan"] = max(0.0, durum["kalkan"] - random.uniform(7, 12))
+                            durum["hasar_flasti"] = 0.25
+                            durum["mesaj"] = "DRON ISABETI - SIPERE GEC"
+                            if durum["kalkan"] <= 0:
+                                durum["bitti"] = True
+                else:
+                    bot["devriye"] += random.uniform(-0.15, 0.15) * dt
+                    if random.random() < 0.012:
+                        bot["yan"] *= -1
+                    px = bot["x"] + math.sin(bot["devriye"]) * bot["yan"] * 0.45 * dt
+                    pz = bot["z"] + math.cos(bot["devriye"]) * bot["yan"] * 0.45 * dt
+                    if not duvar_mi(px, pz):
+                        bot["x"], bot["z"] = px, pz
+                    else:
+                        bot["devriye"] += math.pi * 0.7
+
+            for kupe in durum["kupeler"][:]:
+                if math.hypot(kupe["x"] - durum["x"], kupe["z"] - durum["z"]) < 0.55:
+                    if kupe["tip"] == "enerji":
+                        durum["enerji"] = min(100.0, durum["enerji"] + 38.0)
+                        durum["mesaj"] = "ENERJI KURESI TOPLANDI"
+                    else:
+                        durum["kalkan"] = min(100.0, durum["kalkan"] + 32.0)
+                        durum["mesaj"] = "KALKAN KURESI TOPLANDI"
+                    durum["puan"] += 25
+                    durum["kupeler"].remove(kupe)
+                    px, pz = guvenli_nokta((durum["x"], durum["z"]), 5.0)
+                    durum["kupeler"].append({
+                        "x": px, "z": pz, "tip": random.choice(("enerji", "kalkan")),
+                        "faz": random.random() * math.tau,
+                    })
+            if not durum["botlar"] and not durum["bitti"]:
+                raundu_baslat()
+
+        try:
+            paket = json.dumps({
+                "mod": "SIBER_ARENA",
+                "raunt": durum["raunt"],
+                "puan": durum["puan"],
+                "kalkan": round(durum["kalkan"], 1),
+                "enerji": round(durum["enerji"], 1),
+                "bot_kalan": len(durum["botlar"]),
+            })
+            sock.sendto(paket.encode("utf-8"), ("127.0.0.1", udp_port))
+        except OSError as e:
+            if not udp_hata_gosterildi[0]:
+                print(f"[UDP HATA] Siber Arena telemetrisi gonderilemedi: {e}")
+                udp_hata_gosterildi[0] = True
+
+        canvas.delete("all")
+        yarim = YUKSEKLIK / 2 + durum["geri_tepm"] * 5
+        canvas.create_rectangle(0, 0, GENISLIK, yarim, fill="#101722", outline="")
+        canvas.create_rectangle(0, yarim, GENISLIK, YUKSEKLIK, fill="#171c24", outline="")
+        for i in range(1, 12):
+            y = yarim + (YUKSEKLIK - yarim) * (i / 12) ** 1.7
+            canvas.create_line(0, y, GENISLIK, y, fill="#252c32", width=1)
+
+        derinlikler = []
+        kolon_genisligi = GENISLIK / ISIN_SAYISI
+        for i in range(ISIN_SAYISI):
+            kamera = (i + 0.5) / ISIN_SAYISI
+            isin_aci = durum["aci"] + (kamera - 0.5) * FOV
+            mesafe, tip, x_yuzu = isin_mesafesi(isin_aci)
+            mesafe = max(0.08, mesafe * math.cos(isin_aci - durum["aci"]))
+            derinlikler.append(mesafe)
+            duvar_yuksekligi = min(YUKSEKLIK * 1.5, 420 / mesafe)
+            ust, alt = yarim - duvar_yuksekligi / 2, yarim + duvar_yuksekligi / 2
+            parlaklik = max(35, int(220 / (1 + mesafe * 0.16)))
+            if x_yuzu:
+                parlaklik = int(parlaklik * 0.72)
+            if tip == "C":
+                renk = f"#{parlaklik:02x}{int(parlaklik * 0.48):02x}{int(parlaklik * 0.12):02x}"
+            else:
+                renk = f"#{int(parlaklik * 0.42):02x}{int(parlaklik * 0.62):02x}{int(parlaklik * 0.72):02x}"
+            x1 = i * kolon_genisligi
+            canvas.create_rectangle(x1, ust, x1 + kolon_genisligi + 1, alt, fill=renk, outline="")
+            if mesafe < 5:
+                canvas.create_line(x1, ust, x1 + kolon_genisligi, ust, fill="#b9f5ff", width=1)
+
+        dunya_objelerini_ciz(derinlikler)
+        if durum["isigin_atesi"] > 0:
+            canvas.create_line(
+                GENISLIK / 2, yarim, GENISLIK / 2, yarim - 330,
+                fill="#fff176", width=3
+            )
+            canvas.create_line(
+                GENISLIK / 2 - 8, yarim - 4, GENISLIK / 2 + 8, yarim - 4,
+                fill="#ff5722", width=2
+            )
+
+        # Retro nişangah ve isabet bildirimi.
+        n_x, n_y = GENISLIK / 2, yarim
+        bosluk = 8 + durum["geri_tepm"] * 7
+        kol = 6 + durum["geri_tepm"] * 2
+        nisangah_renk = "#ffef9f" if durum["vuruldu"] <= 0 else "#65ff9a"
+        for yon_x, yon_y in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            canvas.create_line(
+                n_x + yon_x * bosluk, n_y + yon_y * bosluk,
+                n_x + yon_x * (bosluk + kol), n_y + yon_y * (bosluk + kol),
+                fill=nisangah_renk, width=2
+            )
+        if durum["vuruldu"] > 0:
+            canvas.create_line(n_x - 8, n_y - 8, n_x - 3, n_y - 3, fill="#65ff9a", width=3)
+            canvas.create_line(n_x + 8, n_y - 8, n_x + 3, n_y - 3, fill="#65ff9a", width=3)
+            canvas.create_line(n_x - 8, n_y + 8, n_x - 3, n_y + 3, fill="#65ff9a", width=3)
+            canvas.create_line(n_x + 8, n_y + 8, n_x + 3, n_y + 3, fill="#65ff9a", width=3)
+
+        canvas.create_rectangle(16, 16, 260, 145, fill="#07121a", outline="#32e6c2", width=2)
+        hud = (
+            f"SIBER ARENA | RAUNT {durum['raunt']}\n"
+            f"PUAN       : {durum['puan']}\n"
+            f"BOT KALAN  : {len(durum['botlar'])}\n"
+            f"LAZER MODU : {durum['lazer_modu']} "
+            f"({'DARBE' if durum['lazer_modu'] == 1 else 'KESKIN NISANCI'})"
+        )
+        canvas.create_text(28, 27, anchor="nw", text=hud, fill="#8affdf", font=("monospace", 11, "bold"))
+        radar_ciz()
+        canvas.create_text(
+            20, YUKSEKLIK - 75,
+            text=f"KALKAN  %{durum['kalkan']:05.1f}",
+            fill="#7eeaff", anchor="w", font=("monospace", 10, "bold")
+        )
+        canvas.create_rectangle(20, YUKSEKLIK - 57, 220, YUKSEKLIK - 44, fill="#273740", outline="")
+        canvas.create_rectangle(20, YUKSEKLIK - 57, 20 + 2 * durum["kalkan"], YUKSEKLIK - 44, fill="#22d3ee", outline="")
+        canvas.create_text(
+            20, YUKSEKLIK - 35,
+            text=f"ENERJI  %{durum['enerji']:05.1f}",
+            fill="#ffe17a", anchor="w", font=("monospace", 10, "bold")
+        )
+        canvas.create_rectangle(20, YUKSEKLIK - 17, 220, YUKSEKLIK - 5, fill="#3b3426", outline="")
+        canvas.create_rectangle(20, YUKSEKLIK - 17, 20 + 2 * durum["enerji"], YUKSEKLIK - 5, fill="#ffc857", outline="")
+
+        bob = math.sin(simdi * 7) * min(5, math.hypot(durum["vx"], durum["vz"]))
+        silah_x, silah_y = GENISLIK - 112, YUKSEKLIK - 20 + bob + durum["geri_tepm"] * 10
+        canvas.create_polygon(
+            silah_x - 36, silah_y, silah_x - 25, silah_y - 96,
+            silah_x + 25, silah_y - 96, silah_x + 47, silah_y,
+            fill="#263944", outline="#7be8ff", width=2
+        )
+        canvas.create_rectangle(
+            silah_x - 12, silah_y - 120, silah_x + 12, silah_y - 82,
+            fill="#ff8b38", outline="#ffe082", width=2
+        )
+        canvas.create_line(silah_x, silah_y - 118, silah_x, silah_y - 135, fill="#ffef9f", width=3)
+        canvas.create_text(
+            silah_x + 3, silah_y - 67, text=str(durum["lazer_modu"]),
+            fill="#ffffff", font=("monospace", 13, "bold")
+        )
+
+        canvas.create_text(
+            GENISLIK / 2, YUKSEKLIK - 18,
+            text="[WASD] HAREKET  [Q/E] DONUS  [SOL TIK/SPACE] ATES  [SAG TIK/1/2] MOD  [ESC] FARE  [R] SIFIRLA",
+            fill="#c8d6df", font=("monospace", 8, "bold")
+        )
+        if durum["mesaj"]:
+            canvas.create_text(
+                GENISLIK / 2, 185, text=durum["mesaj"],
+                fill="#ffe082", font=("monospace", 14, "bold")
+            )
+            durum["mesaj"] = ""
+        if durum["hasar_flasti"] > 0:
+            canvas.create_rectangle(
+                2, 2, GENISLIK - 2, YUKSEKLIK - 2,
+                outline="#ff1744", width=6
+            )
+        if durum["bitti"]:
+            canvas.create_rectangle(
+                230, 230, GENISLIK - 230, 335,
+                fill="#101722", outline="#ff365c", width=3
+            )
+            canvas.create_text(
+                GENISLIK / 2, 265, text="KALKAN TUKENDI - RAUNT SONU",
+                fill="#ff6680", font=("monospace", 15, "bold")
+            )
+            canvas.create_text(
+                GENISLIK / 2, 302, text="[R] YENIDEN BASLAT",
+                fill="#ffffff", font=("monospace", 12, "bold")
+            )
+        root.after(16, dongu)
+
+    dongu()
+    root.mainloop()
+    sock.close()
+    return True

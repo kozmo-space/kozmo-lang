@@ -1,0 +1,11 @@
+// KozmoLang - Siber Lazer-Tag Arena 3D FPS Simulasyonu
+// [W/A/S/D]: hareket | Fare: bakis | [Q/E] veya oklar: donus
+// [Sol Tik/SPACE]: ates | [Sag Tik/1/2]: lazer modu | [ESC]: fare kilidi | [R]: sifirla
+
+yazdir("Siber Lazer-Tag Arena baslatiliyor...")
+
+degisken arena_zorlugu = 2
+degisken telemetri_portu = 5005
+
+// Telemetri: SIBER_ARENA, raunt, puan, kalkan, enerji, bot_kalan
+siber_arena_gorevi(arena_zorlugu, telemetri_portu)

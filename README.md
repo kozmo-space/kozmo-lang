@@ -15,6 +15,7 @@
 * **Gerçek Zamanlı UDP Telemetri:** Tek satırda yer istasyonlarına UDP paketi gönderebilen (`udp_gonder`) yerleşik ağ arayüzü.
 * **2D Grafik & Telemetri Radar Penceresi:** Canlı roket yörüngesi ve sensör verilerini görselleştirmek için yerleşik çizim motoru (`pencere_ac`, `daire_ciz`, `cizgi_ciz`, `yazi_ciz`).
 * **Tek Dosya Paketleme:** Yazılan `.kozmo` projelerini taşınabilir `.pyz` uygulamalarına dönüştürme.
+* **Siber Lazer-Tag Arena:** Standart kütüphanelerle çalışan retro 3D raycasting FPS simülasyonu; fare/klavye kontrolleri, taktiksel botlar, güçlendirmeler, FPS HUD ve canlı UDP telemetrisi.
 
 ### ⚡ Kurulum ve Kullanım
 
@@ -32,6 +33,9 @@ python kozmo.py paketle ornekler/cansat_sim.kozmo
 
 # Tek dosyalık Windows uygulaması (.exe) üretmek için (PyInstaller gerekir):
 python kozmo.py exe_yap ornekler/mars_ucus_3d.kozmo
+
+# 3D Siber Arena FPS simülasyonunu çalıştırmak için:
+python kozmo.py ornekler/siber_arena_3d.kozmo
 ```
 
 ### 📖 Temel Sözdizimi (Syntax)
@@ -86,6 +90,7 @@ python kozmo.py paketle ornekler/cansat_sim.kozmo
 * **`roket_radar.kozmo`:** Real-time 2D rocket trajectory and gravity simulation window.
 * **`cansat_sim.kozmo`:** CanSat telemetry packet generator with UDP transmission and flight log output.
 * **`fizik_hesap.kozmo`:** 3D Euclidean distance, velocity vector, and kinetic energy calculator.
+* **`siber_arena_3d.kozmo`:** Zero-dependency raycasting FPS arena with drone AI, pickups, and UDP telemetry.
 
 ---
 
@@ -115,3 +120,16 @@ python3 kozmo.py ornekler/mars_3d.kozmo
 python3 kozmo.py ornekler/mars_ucus_3d.kozmo
 python3 kozmo.py paketle ornekler/mars_ucus_3d.kozmo
 ```
+
+### 🎮 Siber Lazer-Tag Arena (3D FPS)
+
+`siber_arena_gorevi(zorluk, udp_port)` standart Python kütüphaneleriyle raycasting tabanlı bir 3D arena açar. Fareyle bakış, duvar kaymalı WASD hareketi, iki lazer modu, siper alanları, görüş hattı kullanan dronlar ve enerji/kalkan küreleri dahildir. `[ESC]` fare kilidini değiştirir, `[R]` oyunu sıfırlar. Sol tık veya `[SPACE]` ateş eder; sağ tık ya da `[1]/[2]` lazer modunu seçer; `[Q]/[E]` ve yön okları fare olmadan dönüş sağlar.
+
+Her karede `127.0.0.1:<udp_port>` adresine `mod`, `raunt`, `puan`, `kalkan`, `enerji` ve `bot_kalan` alanlarını içeren JSON telemetrisi gönderilir. Örnek dosya ve paketleme:
+
+```bash
+python3 kozmo.py ornekler/siber_arena_3d.kozmo
+python3 kozmo.py paketle ornekler/siber_arena_3d.kozmo
+```
+
+Bağımsız `.pyz` paketi `kozmo_3d_motor.py` modülünü içerir; `exe_yap` komutu da arena görevini grafik uygulaması olarak paketler.
