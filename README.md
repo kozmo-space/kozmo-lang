@@ -123,9 +123,9 @@ python3 kozmo.py paketle ornekler/mars_ucus_3d.kozmo
 
 ### 🎮 Siber Lazer-Tag Arena (3D FPS)
 
-`siber_arena_gorevi(zorluk, udp_port)` standart Python kütüphaneleriyle raycasting tabanlı bir 3D arena açar. Fareyle bakış, duvar kaymalı WASD hareketi, iki lazer modu, siper alanları, görüş hattı kullanan dronlar ve enerji/kalkan küreleri dahildir. `[ESC]` fare kilidini değiştirir, `[R]` oyunu sıfırlar. Sol tık veya `[SPACE]` ateş eder; sağ tık ya da `[1]/[2]` lazer modunu seçer; `[Q]/[E]` ve yön okları fare olmadan dönüş sağlar.
+`siber_arena_gorevi(zorluk, udp_port)` standart Python kütüphaneleriyle raycasting tabanlı çok katlı 3D arena açar. Fareyle sağ/sol ve yukarı/aşağı bakış, duvar kaymalı WASD hareketi, rampalar ve zıplama desteklenir. `[SPACE]` zıplayıp ateş eder, `[Z]` yalnızca zıplar; iki lazer modu, siper alanları, katlar arasında gezen dronlar ve enerji/kalkan küreleri dahildir. `[ESC]` fare kilidini değiştirir, `[R]` oyunu sıfırlar. Sol tık ateş eder; sağ tık ya da `[1]/[2]` lazer modunu seçer; `[Q]/[E]` ve yön okları fare olmadan dönüş sağlar.
 
-Her karede `127.0.0.1:<udp_port>` adresine `mod`, `raunt`, `puan`, `kalkan`, `enerji` ve `bot_kalan` alanlarını içeren JSON telemetrisi gönderilir. Örnek dosya ve paketleme:
+Her karede `127.0.0.1:<udp_port>` adresine `mod`, `raunt`, `puan`, `kalkan`, `enerji`, `bot_kalan`, kat ve oyuncu yüksekliğini içeren JSON telemetrisi gönderilir. Örnek dosya ve paketleme:
 
 ```bash
 python3 kozmo.py ornekler/siber_arena_3d.kozmo
@@ -142,6 +142,7 @@ Bağımsız `.pyz` paketi `kozmo_3d_motor.py` modülünü içerir; `exe_yap` kom
 
 - **Akıcı Kontroller:** Yüksek hassasiyetli fareyle bakış (Mouse Look), duvar kaymalı `WASD` hareketi ve `[1]`/`[2]` veya sağ tık ile değiştirilebilen çift lazer modu.
 - **Akıllı Dron Botları:** Görüş hattı (Line of Sight) algılamalı, yan manevra yapan ve görünür kırmızı lazer ışınlarıyla ateş eden yapay zeka botları.
+- **Çok Katlı Voxel Arena:** `0`, `0.5` ve `1.0` zemin seviyeleri, rampalar, zıplama fiziği, yukarı/aşağı kamera bakışı ve blok estetiğinde animasyonlu lazerli dronlar.
 - **HUD & Telemetri:** Canlı mini radar, kalkan/enerji küreleri ve her karede `127.0.0.1:<udp_port>` adresine gönderilen JSON telemetri verisi.
 
 ```bash
