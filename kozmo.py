@@ -5,6 +5,9 @@ import math
 import time
 import socket
 import zipapp
+import subprocess
+import shutil
+import tempfile
 
 # ==========================================================
 # KOZMOLANG v2.5 - Aerospace, Telemetry & 2D Graphics Engine
@@ -495,12 +498,106 @@ def calistir_dosya(dosya_yolu):
     parser.calistir()
 
 
+def exe_yap(dosya_yolu):
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    exe_adi = os.path.splitext(os.path.basename(dosya_yolu))[0]
+    with open(dosya_yolu, "r", encoding="utf-8") as f:
+        kullanici_kodu = f.read()
+
+    pyinstaller = subprocess.run(
+        [sys.executable, "-m", "PyInstaller", "--version"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    if pyinstaller.returncode != 0:
+        print("[HATA] PyInstaller kurulu degil. Lutfen 'pip install pyinstaller' komutuyla kurun.")
+        return False
+
+    with open(__file__, "r", encoding="utf-8") as f:
+        yorumlayici_kodu = f.read()
+    ana_guard = '\nif __name__ == "__main__":\n'
+    if ana_guard not in yorumlayici_kodu:
+        raise RuntimeError("kozmo.py ana giris blogu bulunamadi; exe kaynagi olusturulamadi.")
+    yorumlayici_kodu = yorumlayici_kodu.rsplit(ana_guard, 1)[0]
+
+    motor_yolu = os.path.join(base_dir, "kozmo_3d_motor.py")
+    with open(motor_yolu, "r", encoding="utf-8") as f:
+        motor_kodu = f.read()
+
+    grafik_fonksiyonlari = {
+        "pencere_ac", "ekran_temizle", "daire_ciz", "cizgi_ciz",
+        "yazi_ciz", "ekran_guncelle", "projeksiyon_3d",
+        "cizgi_3d", "mars_inis_gorevi", "mars_ucus_gorevi",
+    }
+    tokenlar = lexer(kullanici_kodu)
+    grafik_kullaniliyor = any(
+        tip == "ISIM" and deger in grafik_fonksiyonlari
+        and i + 1 < len(tokenlar) and tokenlar[i + 1][0] == "PARANTEZ_AC"
+        for i, (tip, deger, _) in enumerate(tokenlar)
+    )
+
+    gecici_kaynak = os.path.join(base_dir, "_kozmo_exe_build.py")
+    gecici_dizin = tempfile.mkdtemp(prefix="_kozmo_exe_temp_", dir=base_dir)
+    try:
+        with open(gecici_kaynak, "w", encoding="utf-8") as f:
+            f.write(
+                yorumlayici_kodu
+                + "\n\nimport types as _kozmo_types\n"
+                + "_kozmo_motor_modulu = _kozmo_types.ModuleType('kozmo_3d_motor')\n"
+                + "sys.modules['kozmo_3d_motor'] = _kozmo_motor_modulu\n"
+                + f"exec({motor_kodu!r}, _kozmo_motor_modulu.__dict__)\n"
+                + f"_kozmo_kullanici_kodu = {kullanici_kodu!r}\n"
+                + "if __name__ == '__main__':\n"
+                + "    rt = KozmoRuntime()\n"
+                + "    Parser(lexer(_kozmo_kullanici_kodu), rt).calistir()\n"
+            )
+
+        komut = [
+            sys.executable, "-m", "PyInstaller",
+            "--onefile",
+            "--name", exe_adi,
+            "--workpath", os.path.join(gecici_dizin, "build"),
+            "--distpath", os.path.join(gecici_dizin, "dist"),
+            "--specpath", gecici_dizin,
+            "--clean",
+        ]
+        if grafik_kullaniliyor:
+            komut.append("--noconsole")
+        komut.append(gecici_kaynak)
+        subprocess.run(komut, cwd=base_dir, check=True)
+
+        derlenen_exe = os.path.join(gecici_dizin, "dist", exe_adi + ".exe")
+        if not os.path.isfile(derlenen_exe):
+            raise FileNotFoundError(f"PyInstaller cikti dosyasi bulunamadi: {derlenen_exe}")
+        cikti_yolu = os.path.join(base_dir, exe_adi + ".exe")
+        os.replace(derlenen_exe, cikti_yolu)
+        print(f"[BASARILI] Bagimsiz Windows uygulamasi olusturuldu: {cikti_yolu}")
+        return True
+    except subprocess.CalledProcessError as e:
+        print(f"[HATA] PyInstaller derlemesi basarisiz oldu (cikis kodu: {e.returncode}).")
+        return False
+    finally:
+        if os.path.exists(gecici_kaynak):
+            os.remove(gecici_kaynak)
+        if os.path.exists(gecici_dizin):
+            shutil.rmtree(gecici_dizin)
+
+
 def main():
     if len(sys.argv) < 2:
         print("KozmoLang v2.5 - Kozmo Space")
         print("Kullanim:")
         print("  python kozmo.py <dosya.kozmo>          -> Kodu aninda calistirir")
         print("  python kozmo.py paketle <dosya.kozmo>  -> Bagimsiz .pyz uygulamasi uretir")
+        print("  python kozmo.py exe_yap <dosya.kozmo>  -> Bagimsiz Windows .exe uygulamasi uretir")
+        return
+
+    if sys.argv[1] == "exe_yap":
+        if len(sys.argv) < 3:
+            print("[HATA] Kullanim: python kozmo.py exe_yap <dosya.kozmo>")
+            return
+        exe_yap(sys.argv[2])
         return
 
     if sys.argv[1] == "paketle" and len(sys.argv) >= 3:

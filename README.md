@@ -29,6 +29,9 @@ python kozmo.py ornekler/roket_radar.kozmo
 
 # Bağımsız çalıştırılabilir paket (.pyz) üretmek için:
 python kozmo.py paketle ornekler/cansat_sim.kozmo
+
+# Tek dosyalık Windows uygulaması (.exe) üretmek için (PyInstaller gerekir):
+python kozmo.py exe_yap ornekler/mars_ucus_3d.kozmo
 ```
 
 ### 📖 Temel Sözdizimi (Syntax)
