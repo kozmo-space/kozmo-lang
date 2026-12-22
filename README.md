@@ -133,3 +133,17 @@ python3 kozmo.py paketle ornekler/siber_arena_3d.kozmo
 ```
 
 Bağımsız `.pyz` paketi `kozmo_3d_motor.py` modülünü içerir; `exe_yap` komutu da arena görevini grafik uygulaması olarak paketler.
+
+---
+
+### 🎯 Siber Lazer-Tag Arena (Beta)
+
+`siber_arena_gorevi(zorluk, udp_port)` komutu, standart Python kütüphaneleriyle ekran kartını yormadan çalışan **60 FPS retro 3D raycasting FPS** arenası başlatır.
+
+- **Akıcı Kontroller:** Yüksek hassasiyetli fareyle bakış (Mouse Look), duvar kaymalı `WASD` hareketi ve `[1]`/`[2]` veya sağ tık ile değiştirilebilen çift lazer modu.
+- **Akıllı Dron Botları:** Görüş hattı (Line of Sight) algılamalı, yan manevra yapan ve görünür kırmızı lazer ışınlarıyla ateş eden yapay zeka botları.
+- **HUD & Telemetri:** Canlı mini radar, kalkan/enerji küreleri ve her karede `127.0.0.1:<udp_port>` adresine gönderilen JSON telemetri verisi.
+
+```bash
+python kozmo.py ornekler/siber_arena_3d.kozmo
+python kozmo.py exe_yap ornekler/siber_arena_3d.kozmo
