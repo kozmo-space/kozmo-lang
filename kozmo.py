@@ -97,6 +97,9 @@ class KozmoRuntime:
             "cizgi_ciz": self.fn_cizgi_ciz,
             "yazi_ciz": self.fn_yazi_ciz,
             "ekran_guncelle": self.fn_ekran_guncelle,
+            "projeksiyon_3d": self.fn_projeksiyon_3d,
+            "cizgi_3d": self.fn_cizgi_3d,
+            "mars_inis_gorevi": self.fn_mars_inis_gorevi,
         }
 
     def degisken_al(self, isim, satir):
@@ -145,6 +148,34 @@ class KozmoRuntime:
             raise TypeError("ekle() yalnizca listelerle kullanilabilir.")
         liste.append(eleman)
         return liste
+
+    def fn_projeksiyon_3d(self, px, py, pz, cam_x=0, cam_y=15, cam_z=-45, fov=500):
+        import math
+        rx = px - cam_x
+        ry = py - cam_y
+        rz = pz - cam_z
+        aci = math.radians(15)
+        ry_rot = ry * math.cos(aci) - rz * math.sin(aci)
+        rz_rot = ry * math.sin(aci) + rz * math.cos(aci)
+        if rz_rot <= 1.0:
+            return [-1000, -1000]
+        olcek = fov / rz_rot
+        w = int(self.tuval["width"]) if hasattr(self, "tuval") else 800
+        h = int(self.tuval["height"]) if hasattr(self, "tuval") else 600
+        return [w / 2 + rx * olcek, h / 2 - ry_rot * olcek]
+
+    def fn_cizgi_3d(self, x1, y1, z1, x2, y2, z2, renk="#00ffcc", kalinlik=1):
+        if not hasattr(self, "tuval"):
+            return
+        cam = getattr(self, "cam_3d", (0, 15, -45))
+        p1 = self.fn_projeksiyon_3d(x1, y1, z1, cam[0], cam[1], cam[2])
+        p2 = self.fn_projeksiyon_3d(x2, y2, z2, cam[0], cam[1], cam[2])
+        if p1[0] > -500 and p2[0] > -500:
+            self.tuval.create_line(p1[0], p1[1], p2[0], p2[1], fill=str(renk), width=int(kalinlik))
+
+    def fn_mars_inis_gorevi(self, baslangic_irtifa=160.0, yercekimi=3.72, yakit=100.0, udp_port=5005):
+        from kozmo_3d_motor import baslat_mars_edl
+        return baslat_mars_edl(baslangic_irtifa, yercekimi, yakit, udp_port)
 
     def fn_pencere_ac(self, baslik="KozmoLang 2D", genislik=600, yukseklik=400, arkaplan="#0b0f19"):
         import tkinter as tk

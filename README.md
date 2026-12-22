@@ -89,3 +89,17 @@ python kozmo.py paketle ornekler/cansat_sim.kozmo
 ### 👨‍💻 Geliştirici / Author
 * **Founder & Lead Developer:** [@kozmonot20](https://github.com) — **Kozmo Space**
 * **License:** [MIT License](LICENSE)
+
+---
+
+## 🪐 v2.6 Güncellemesi: Sıfır Bağımlılıklı 3D Motor & Mars EDL Simülasyonu
+
+KozmoLang artık harici hiçbir kütüphane gerektirmeden çalışan yerleşik bir **3D Perspektif Projeksiyon Motoru** ve **Mars İniş (EDL) Simülasyonu** içerir:
+
+- `projeksiyon_3d(x, y, z, cam_x, cam_y, cam_z)`: 3D uzay koordinatlarını 2D ekran düzlemine dönüştürür.
+- `cizgi_3d(x1, y1, z1, x2, y2, z2, renk, kalinlik)`: Doğrudan 3D uzayda vektör çizimi yapar.
+- `mars_inis_gorevi(irtifa, yercekimi, yakit, udp_port)`: 3D Mars yüzeyi, paraşüt ve ters itki fiziği, pist radarı, canlı UDP telemetri yayını ve **Matris AI Otopilot (`[O]`)** içeren tam kapsamlı iniş görevini başlatır.
+
+```bash
+python3 kozmo.py ornekler/mars_3d.kozmo
+```

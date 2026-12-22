@@ -1,0 +1,10 @@
+// KozmoLang v2.6 - 3D Mars Inis Gorevi (EDL) Ornegi
+yazdir("Kozmo Space 3D Mars Inis Simulasyonu Baslatiliyor...")
+
+degisken irtifa = 140
+degisken mars_yercekimi = 3.72
+degisken yakit_miktari = 100
+degisken telemetri_portu = 5005
+
+// Yerlesik 3D Mars motorunu KozmoLang parametreleriyle baslat
+mars_inis_gorevi(irtifa, mars_yercekimi, yakit_miktari, telemetri_portu)
