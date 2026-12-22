@@ -103,3 +103,12 @@ KozmoLang artık harici hiçbir kütüphane gerektirmeden çalışan yerleşik b
 ```bash
 python3 kozmo.py ornekler/mars_3d.kozmo
 ```
+
+### 🛸 Mars 2 Atmosferinde Uçuş ve Keşif
+
+`mars_ucus_gorevi(irtifa, yercekimi, batarya, udp_port)` Ingenuity benzeri eşeksenli rotorcraft uçuşunu, 3D bilimsel hedefleri ve canlı UDP telemetrisini başlatır. `[W/S]` pitch, `[A/D]` roll, `[Q/E]` yaw kontrolüdür; `[SPACE/SHIFT]` rotor gücünü ayarlar, `[O]` Matris AI otopilotunu açıp kapatır ve `[R]` görevi sıfırlar.
+
+```bash
+python3 kozmo.py ornekler/mars_ucus_3d.kozmo
+python3 kozmo.py paketle ornekler/mars_ucus_3d.kozmo
+```

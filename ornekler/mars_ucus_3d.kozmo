@@ -1,0 +1,9 @@
+// KozmoLang - Mars 2 Atmosferinde Ucus ve Kesif Gorevi
+// Ingenuity rotorcraft simulasyonunu baslatir.
+// [W/S]: pitch, [A/D]: roll, [Q/E]: yaw
+// [SPACE/SHIFT]: rotor gucu, [O]: Matris AI otopilotu, [R]: gorevi sifirla
+
+yazdir("Mars atmosferinde Ingenuity ucusu ve bilimsel kesif baslatiliyor...")
+
+// Baslangic irtifasi (metre), Mars yercekimi, batarya yuzdesi, UDP telemetri portu
+mars_ucus_gorevi(50.0, 3.72, 100.0, 5005)

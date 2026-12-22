@@ -100,6 +100,7 @@ class KozmoRuntime:
             "projeksiyon_3d": self.fn_projeksiyon_3d,
             "cizgi_3d": self.fn_cizgi_3d,
             "mars_inis_gorevi": self.fn_mars_inis_gorevi,
+            "mars_ucus_gorevi": self.fn_mars_ucus_gorevi,
         }
 
     def degisken_al(self, isim, satir):
@@ -176,6 +177,10 @@ class KozmoRuntime:
     def fn_mars_inis_gorevi(self, baslangic_irtifa=160.0, yercekimi=3.72, yakit=100.0, udp_port=5005):
         from kozmo_3d_motor import baslat_mars_edl
         return baslat_mars_edl(baslangic_irtifa, yercekimi, yakit, udp_port)
+
+    def fn_mars_ucus_gorevi(self, baslangic_irtifa=40.0, yercekimi=3.72, batarya=100.0, udp_port=5005):
+        from kozmo_3d_motor import baslat_mars_ucus
+        return baslat_mars_ucus(baslangic_irtifa, yercekimi, batarya, udp_port)
 
     def fn_pencere_ac(self, baslik="KozmoLang 2D", genislik=600, yukseklik=400, arkaplan="#0b0f19"):
         import tkinter as tk
@@ -511,6 +516,10 @@ def main():
                 motor_kodu
                 + f"\n\nif __name__ == '__main__':\n    rt = KozmoRuntime()\n    Parser(lexer({repr(kullanici_kodu)}), rt).calistir()\n"
             )
+        motor_yolu = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kozmo_3d_motor.py")
+        with open(motor_yolu, "r", encoding="utf-8") as f:
+            with open("_kozmo_build/kozmo_3d_motor.py", "w", encoding="utf-8") as motor_dosyasi:
+                motor_dosyasi.write(f.read())
         zipapp.create_archive("_kozmo_build", cikti)
         print(f"[BASARILI] Bagimsiz paket olusturuldu: {cikti}")
         return
