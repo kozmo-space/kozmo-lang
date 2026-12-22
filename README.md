@@ -95,7 +95,7 @@ python kozmo.py paketle ornekler/cansat_sim.kozmo
 
 ---
 
-## 🪐 v2.6 Güncellemesi: Sıfır Bağımlılıklı 3D Motor & Mars EDL Simülasyonu
+## 🪐 v2.6 Güncellemesi: Sıfır Bağımlılıklı 3D Motor & Mars EDL Simülasyonu(https://kozmonot20.itch.io/mars-1)
 
 KozmoLang artık harici hiçbir kütüphane gerektirmeden çalışan yerleşik bir **3D Perspektif Projeksiyon Motoru** ve **Mars İniş (EDL) Simülasyonu** içerir:
 
