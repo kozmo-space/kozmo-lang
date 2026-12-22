@@ -749,11 +749,12 @@ def baslat_siber_arena(zorluk=1, udp_port=5005):
     def raundu_baslat(yeni_oyuncu=False):
         if yeni_oyuncu:
             durum.update({
-                "x": 1.5, "z": 1.5, "aci": 0.0, "vx": 0.0, "vz": 0.0,
+                "x": 1.5, "z": 1.5, "aci": 0.0, "aci_hedef": 0.0,
+                "aci_hiz": 0.0, "vx": 0.0, "vz": 0.0,
                 "kalkan": 100.0, "enerji": 100.0, "puan": 0,
                 "raunt": 1, "lazer_modu": 1, "geri_tepm": 0.0,
                 "vuruldu": 0.0, "hasar_flasti": 0.0, "isigin_atesi": 0.0,
-                "bitti": False, "mesaj": "",
+                "lazerler": [], "bitti": False, "mesaj": "",
             })
         else:
             durum["raunt"] += 1
@@ -794,7 +795,7 @@ def baslat_siber_arena(zorluk=1, udp_port=5005):
             return
         dx = event.x - GENISLIK // 2
         if dx:
-            durum["aci"] = (durum["aci"] + dx * 0.0028) % math.tau
+            durum["aci_hedef"] = (durum["aci_hedef"] + dx * 0.0075) % math.tau
             fareyi_kilitle()
 
     def fare_kilidi_degistir():
@@ -980,13 +981,24 @@ def baslat_siber_arena(zorluk=1, udp_port=5005):
         simdi = time.time()
         dt = max(0.001, min(0.05, simdi - zaman[0]))
         zaman[0] = simdi
+        aktif_lazerler = []
+        for lazer in durum["lazerler"]:
+            lazer["omur"] -= dt
+            if lazer["omur"] > 0:
+                aktif_lazerler.append(lazer)
+        durum["lazerler"] = aktif_lazerler
         if durum["bitti"]:
             pass
         else:
             if "q" in tuslar or "left" in tuslar:
-                durum["aci"] = (durum["aci"] - 1.8 * dt) % math.tau
+                durum["aci_hedef"] = (durum["aci_hedef"] - 1.8 * dt) % math.tau
             if "e" in tuslar or "right" in tuslar:
-                durum["aci"] = (durum["aci"] + 1.8 * dt) % math.tau
+                durum["aci_hedef"] = (durum["aci_hedef"] + 1.8 * dt) % math.tau
+
+            aci_hatasi = (durum["aci_hedef"] - durum["aci"] + math.pi) % math.tau - math.pi
+            aci_ivmesi = sinirla(aci_hatasi * 38.0 - durum["aci_hiz"] * 11.0, -22.0, 22.0)
+            durum["aci_hiz"] = sinirla(durum["aci_hiz"] + aci_ivmesi * dt, -7.0, 7.0)
+            durum["aci"] = (durum["aci"] + durum["aci_hiz"] * dt) % math.tau
 
             ileri_girdi = int("w" in tuslar) - int("s" in tuslar)
             yan_girdi = int("d" in tuslar) - int("a" in tuslar)
@@ -1039,6 +1051,10 @@ def baslat_siber_arena(zorluk=1, udp_port=5005):
                         bot["yan"] *= -1
                     if bot["ates_suresi"] <= 0:
                         bot["ates_suresi"] = random.uniform(1.0, 1.7) / (1 + durum["raunt"] * 0.035)
+                        durum["lazerler"].append({
+                            "x1": bot["x"], "z1": bot["z"],
+                            "x2": durum["x"], "z2": durum["z"], "omur": 0.16,
+                        })
                         if random.random() < 0.24 + min(0.2, zorluk * 0.025):
                             durum["kalkan"] = max(0.0, durum["kalkan"] - random.uniform(7, 12))
                             durum["hasar_flasti"] = 0.25
@@ -1120,6 +1136,38 @@ def baslat_siber_arena(zorluk=1, udp_port=5005):
                 canvas.create_line(x1, ust, x1 + kolon_genisligi, ust, fill="#b9f5ff", width=1)
 
         dunya_objelerini_ciz(derinlikler)
+        odak = GENISLIK / (2 * math.tan(FOV / 2))
+        for lazer in durum["lazerler"]:
+            if not gorus_hatti(lazer["x1"], lazer["z1"], lazer["x2"], lazer["z2"]):
+                continue
+            dx, dz = lazer["x1"] - durum["x"], lazer["z1"] - durum["z"]
+            ileri = dx * math.sin(durum["aci"]) + dz * math.cos(durum["aci"])
+            yan = dx * math.cos(durum["aci"]) - dz * math.sin(durum["aci"])
+            if ileri > 0.1:
+                ekran_x = GENISLIK / 2 + yan * odak / ileri
+                kolon = int(ekran_x / GENISLIK * ISIN_SAYISI)
+                if 0 <= kolon < ISIN_SAYISI and ileri <= derinlikler[kolon] + 0.1:
+                    baslangic = (
+                        ekran_x,
+                        yarim - (0.68 - 0.62) * odak / ileri,
+                    )
+                    bitis = (GENISLIK / 2, yarim)
+                else:
+                    continue
+            else:
+                continue
+            canvas.create_line(
+                baslangic[0], baslangic[1], bitis[0], bitis[1],
+                fill="#7a102d", width=9
+            )
+            canvas.create_line(
+                baslangic[0], baslangic[1], bitis[0], bitis[1],
+                fill="#ff2a55", width=4
+            )
+            canvas.create_line(
+                baslangic[0], baslangic[1], bitis[0], bitis[1],
+                fill="#ffdce3", width=1
+            )
         if durum["isigin_atesi"] > 0:
             canvas.create_line(
                 GENISLIK / 2, yarim, GENISLIK / 2, yarim - 330,
@@ -1201,10 +1249,14 @@ def baslat_siber_arena(zorluk=1, udp_port=5005):
             )
             durum["mesaj"] = ""
         if durum["hasar_flasti"] > 0:
-            canvas.create_rectangle(
-                2, 2, GENISLIK - 2, YUKSEKLIK - 2,
-                outline="#ff1744", width=6
-            )
+            parlama = durum["hasar_flasti"] / 0.25
+            renkler = ("#4d1020", "#86132d", "#c51f3b", "#ff2a55")
+            for katman, renk in enumerate(renkler):
+                canvas.create_rectangle(
+                    2 + katman * 5, 2 + katman * 5,
+                    GENISLIK - 2 - katman * 5, YUKSEKLIK - 2 - katman * 5,
+                    outline=renk, width=max(2, int((5 - katman) * parlama))
+                )
         if durum["bitti"]:
             canvas.create_rectangle(
                 230, 230, GENISLIK - 230, 335,
@@ -1218,7 +1270,7 @@ def baslat_siber_arena(zorluk=1, udp_port=5005):
                 GENISLIK / 2, 302, text="[R] YENIDEN BASLAT",
                 fill="#ffffff", font=("monospace", 12, "bold")
             )
-        root.after(16, dongu)
+        root.after(12, dongu)
 
     dongu()
     root.mainloop()
