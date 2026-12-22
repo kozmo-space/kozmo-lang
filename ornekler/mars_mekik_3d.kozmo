@@ -1,0 +1,12 @@
+// KozmoLang - Mars Uzay Mekiği Süzülerek İniş Görevi
+// [W/S]: burun açısı | [A/D]: yatış ve yön | [SPACE]: manevra iticisi
+// [P]: fren paraşütünü kur/aç | [O]: Matris AI otopilotu | [R]: görevi sıfırla
+
+yazdir("Mars Delta uzay mekiği iniş yaklaşması başlıyor...")
+
+degisken baslangic_irtifasi = 180
+degisken mars_yercekimi = 3.72
+degisken yakit_miktari = 100
+degisken telemetri_portu = 5005
+
+mars_mekik_gorevi(baslangic_irtifasi, mars_yercekimi, yakit_miktari, telemetri_portu)

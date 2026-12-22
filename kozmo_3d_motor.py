@@ -1461,3 +1461,481 @@ def baslat_siber_arena(zorluk=1, udp_port=5005):
     root.mainloop()
     sock.close()
     return True
+
+
+def baslat_mars_mekik(baslangic_irtifa=180.0, yercekimi=3.72, yakit=100.0, udp_port=5005):
+    """Delta kanatli mekik icin suzulme ve pist inis simulasyonunu baslatir."""
+    GENISLIK, YUKSEKLIK = 1152, 800
+    FOV = 560
+    yercekimi = max(0.1, float(yercekimi))
+    baslangic_irtifa = max(20.0, float(baslangic_irtifa))
+    baslangic_yakit = max(0.0, min(100.0, float(yakit)))
+    udp_port = int(udp_port)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+    root = tk.Tk()
+    root.title("KozmoLang - Mars Delta Uzay Mekiği İnişi")
+    canvas = tk.Canvas(
+        root, width=GENISLIK, height=YUKSEKLIK,
+        bg="#170a0b", highlightthickness=0
+    )
+    canvas.pack()
+    canvas.focus_set()
+
+    yildizlar = [
+        (random.randint(0, GENISLIK), random.randint(0, 250),
+         random.choice(("#ffffff", "#ffd2a6", "#a6d8ff")))
+        for _ in range(75)
+    ]
+    kraterler = [
+        (random.uniform(-180, 180), random.uniform(-280, 280), random.uniform(5, 18))
+        for _ in range(35)
+    ]
+    tuslar = set()
+    udp_hata_gosterildi = [False]
+    zaman = [time.time()]
+    durum = {}
+
+    def sinirla(deger, alt, ust):
+        return max(alt, min(ust, deger))
+
+    def aci_farki(hedef, mevcut):
+        return (hedef - mevcut + 180.0) % 360.0 - 180.0
+
+    def gorevi_sifirla():
+        durum.update({
+            "x": -26.0, "y": baslangic_irtifa, "z": -1500.0,
+            "hiz": 78.0, "vy": -8.0, "yaw": 0.0,
+            "pitch": -5.0, "roll": 0.0,
+            "yakit": baslangic_yakit, "otopilot": False,
+            "iticiler": False, "paraşüt_kurulu": False,
+            "paraşüt": False, "yerde": False, "bitti": False,
+            "basari": False, "stall": False, "mesaj": "",
+        })
+
+    gorevi_sifirla()
+
+    def tus_bas(event):
+        tus = event.keysym.lower()
+        tuslar.add(tus)
+        if tus == "o" and not durum["yerde"]:
+            durum["otopilot"] = not durum["otopilot"]
+            durum["mesaj"] = (
+                "MATRIS AI OTOMATIK INIS AKTIF"
+                if durum["otopilot"] else "MANUEL UCUS KONTROLU"
+            )
+        elif tus == "r":
+            gorevi_sifirla()
+        elif tus == "p":
+            if durum["yerde"]:
+                durum["paraşüt"] = True
+            else:
+                durum["paraşüt_kurulu"] = True
+                durum["mesaj"] = "FREN PARASUTU INIS ICIN KURULDU"
+
+    def tus_birak(event):
+        tuslar.discard(event.keysym.lower())
+
+    root.bind("<KeyPress>", tus_bas)
+    root.bind("<KeyRelease>", tus_birak)
+
+    def nokta_dondur(px, py, pz, pitch_deg, roll_deg, yaw_deg):
+        p, r, y = map(math.radians, (pitch_deg, roll_deg, yaw_deg))
+        y1 = py * math.cos(p) + pz * math.sin(p)
+        z1 = -py * math.sin(p) + pz * math.cos(p)
+        x2 = px * math.cos(r) - y1 * math.sin(r)
+        y2 = px * math.sin(r) + y1 * math.cos(r)
+        return (
+            durum["x"] + x2 * math.cos(y) + z1 * math.sin(y),
+            durum["y"] + y2,
+            durum["z"] - x2 * math.sin(y) + z1 * math.cos(y),
+        )
+
+    def proj(px, py, pz, cam):
+        rx, ry, rz = px - cam[0], py - cam[1], pz - cam[2]
+        aci = math.radians(-18)
+        ry_r = ry * math.cos(aci) - rz * math.sin(aci)
+        rz_r = ry * math.sin(aci) + rz * math.cos(aci)
+        if rz_r <= 1.0:
+            return None
+        olcek = FOV / rz_r
+        return (GENISLIK / 2 + rx * olcek, YUKSEKLIK / 2 - ry_r * olcek, rz_r)
+
+    def cizgi(p1, p2, cam, renk="#ff6b3d", kalin=1, ok=None):
+        s1, s2 = proj(*p1, cam), proj(*p2, cam)
+        if s1 and s2:
+            canvas.create_line(
+                s1[0], s1[1], s2[0], s2[1],
+                fill=renk, width=kalin, arrow=ok,
+            )
+
+    def yuzey(noktalar, cam, dolgu, kenar, kalin=1):
+        ekran = [proj(*nokta, cam) for nokta in noktalar]
+        if all(ekran):
+            canvas.create_polygon(
+                [koordinat for nokta in ekran for koordinat in nokta[:2]],
+                fill=dolgu, outline=kenar, width=kalin,
+            )
+
+    def yerel_nokta(lx, ly, lz):
+        return nokta_dondur(
+            lx, ly, lz, durum["pitch"], durum["roll"], durum["yaw"]
+        )
+
+    def mekik_ciz(cam, simdi):
+        govde_alt = [
+            yerel_nokta(-1.0, 0.0, -5.0), yerel_nokta(1.0, 0.0, -5.0),
+            yerel_nokta(1.0, 0.0, 3.4), yerel_nokta(-1.0, 0.0, 3.4),
+        ]
+        govde_ust = [
+            yerel_nokta(-0.72, 0.85, -4.7), yerel_nokta(0.72, 0.85, -4.7),
+            yerel_nokta(0.62, 0.72, 2.8), yerel_nokta(-0.62, 0.72, 2.8),
+        ]
+        burun = yerel_nokta(0.0, 0.5, 7.0)
+        parcalar = [
+            (govde_alt + [govde_ust[3], govde_ust[2]], "#9da8ad", "#e7eef0"),
+            ([govde_alt[0], govde_alt[3], govde_ust[3], govde_ust[0]], "#66757d", "#c5d0d4"),
+            ([govde_alt[1], govde_alt[2], govde_ust[2], govde_ust[1]], "#596870", "#c5d0d4"),
+            ([govde_ust[0], govde_ust[1], burun], "#dbe2e4", "#ffffff"),
+            ([govde_ust[1], govde_ust[2], burun], "#aab5ba", "#eaf0f2"),
+            ([govde_ust[2], govde_ust[3], burun], "#e4e9eb", "#ffffff"),
+            ([govde_ust[3], govde_ust[0], burun], "#b8c2c6", "#eaf0f2"),
+        ]
+
+        sol_kanat = [
+            yerel_nokta(-0.8, 0.0, 1.0), yerel_nokta(-1.0, 0.0, -2.0),
+            yerel_nokta(-12.0, -0.15, -7.0), yerel_nokta(-8.0, -0.05, 0.0),
+        ]
+        sag_kanat = [
+            yerel_nokta(0.8, 0.0, 1.0), yerel_nokta(1.0, 0.0, -2.0),
+            yerel_nokta(12.0, -0.15, -7.0), yerel_nokta(8.0, -0.05, 0.0),
+        ]
+        parcalar.extend([
+            (sol_kanat, "#b8c3c7", "#f4f7f8"),
+            (sag_kanat, "#aab6bb", "#f4f7f8"),
+        ])
+        for taraf in (-1, 1):
+            parcalar.append((
+                [
+                    yerel_nokta(taraf * 0.72, 0.08, -3.2),
+                    yerel_nokta(taraf * 3.0, 0.08, -3.4),
+                    yerel_nokta(taraf * 8.8, 0.08, -6.2),
+                    yerel_nokta(taraf * 4.1, 0.08, -2.1),
+                ],
+                "#b62f22", "#ff8a65",
+            ))
+            # Kanat ustu isiklari ve elevon cizgileri.
+            cizgi(
+                yerel_nokta(taraf * 2.5, 0.12, -2.6),
+                yerel_nokta(taraf * 8.0, 0.12, -5.7),
+                cam, "#ff6d43", 2,
+            )
+        parcalar.append((
+            [
+                yerel_nokta(-0.22, 0.0, -3.5), yerel_nokta(0.22, 0.0, -3.5),
+                yerel_nokta(0.2, 4.0, -4.7), yerel_nokta(-0.2, 4.0, -4.7),
+            ],
+            "#8d9ba1", "#e8eff1",
+        ))
+
+        cizilecek = []
+        for noktalar, dolgu, kenar in parcalar:
+            ekran = [proj(*nokta, cam) for nokta in noktalar]
+            if all(ekran):
+                cizilecek.append((
+                    sum(nokta[2] for nokta in ekran) / len(ekran),
+                    [koordinat for nokta in ekran for koordinat in nokta[:2]],
+                    dolgu, kenar,
+                ))
+        cizilecek.sort(key=lambda parca: parca[0], reverse=True)
+        for _, koordinatlar, dolgu, kenar in cizilecek:
+            canvas.create_polygon(koordinatlar, fill=dolgu, outline=kenar, width=2)
+
+        kokpit = [
+            yerel_nokta(-0.55, 0.82, 2.2), yerel_nokta(0.55, 0.82, 2.2),
+            yerel_nokta(0.35, 1.18, 3.8), yerel_nokta(-0.35, 1.18, 3.8),
+        ]
+        yuzey(kokpit, cam, "#173d55", "#84dcff", 2)
+
+        # Tekerlek dikmeleri ve uc teker takimi.
+        for lx, lz in ((-1.6, -2.2), (1.6, -2.2), (0.0, 3.5)):
+            govde = yerel_nokta(lx * 0.55, -0.12, lz)
+            teker = yerel_nokta(lx, -1.0, lz)
+            cizgi(govde, teker, cam, "#dce3e5", 3)
+            nokta = proj(*teker, cam)
+            if nokta:
+                yaricap = max(2, min(9, FOV * 0.13 / nokta[2]))
+                canvas.create_oval(
+                    nokta[0] - yaricap, nokta[1] - yaricap,
+                    nokta[0] + yaricap, nokta[1] + yaricap,
+                    fill="#202327", outline="#d9e0e2", width=2,
+                )
+
+        if durum["paraşüt"]:
+            kuyruk = yerel_nokta(0, 0.5, -8.0)
+            kubbe = yerel_nokta(0, 8.0, -19.0)
+            kubbe_ekran = proj(*kubbe, cam)
+            for i in range(-4, 5):
+                cizgi(
+                    kuyruk,
+                    yerel_nokta(i * 1.2, 7.0 + (4 - abs(i)) * 0.3, -18.0),
+                    cam, "#ffb8a8", 1,
+                )
+            if kubbe_ekran:
+                yaricap = max(4, min(48, FOV * 2.2 / kubbe_ekran[2]))
+                canvas.create_arc(
+                    kubbe_ekran[0] - yaricap, kubbe_ekran[1] - yaricap,
+                    kubbe_ekran[0] + yaricap, kubbe_ekran[1] + yaricap,
+                    start=0, extent=180, style=tk.PIESLICE,
+                    fill="#ff7043", outline="#ffe0b2", width=2,
+                )
+
+    def pist_ve_yuzey_ciz(cam):
+        for i in range(-12, 13, 3):
+            for j in range(-5, 6):
+                gx = durum["x"] + i * 18
+                gz = durum["z"] + j * 24
+                cizgi((gx, 0, gz), (gx + 18, 0, gz), cam, "#54291f", 1)
+                cizgi((gx, 0, gz), (gx, 0, gz + 24), cam, "#54291f", 1)
+
+        # Pist, esik cizgisi, merkez isaretleri ve yaklasma koridoru.
+        for x in (-13, -10, 10, 13):
+            cizgi((x, 0.2, -40), (x, 0.2, 290), cam, "#c8b47b", 2)
+        cizgi((-13, 0.22, -40), (13, 0.22, -40), cam, "#fff3c4", 3)
+        cizgi((0, 0.25, -40), (0, 0.25, 290), cam, "#d7d2b2", 1)
+        for z in range(-20, 280, 28):
+            for x in (-10.5, 10.5):
+                cizgi((x, 0.35, z), (x, 0.35, z + 10), cam, "#ffcf57", 3)
+            cizgi((-9, 0.25, z), (-5, 0.25, z), cam, "#f5f0d7", 2)
+            cizgi((5, 0.25, z), (9, 0.25, z), cam, "#f5f0d7", 2)
+        for x in (-24, 24):
+            cizgi((x, 0.1, -220), (x * 0.55, 0.1, -40), cam, "#38e8ff", 2)
+        for z in range(-210, -40, 35):
+            for x in (-24, 24):
+                sp = proj(x, 0.6, z, cam)
+                if sp:
+                    yaricap = max(2, min(8, FOV * 0.3 / sp[2]))
+                    canvas.create_oval(
+                        sp[0] - yaricap, sp[1] - yaricap,
+                        sp[0] + yaricap, sp[1] + yaricap,
+                        fill="#5cf1ff", outline="#d9ffff",
+                    )
+
+        for kx, kz, kr in kraterler:
+            halka = []
+            for aci in range(0, 360, 45):
+                sp = proj(
+                    durum["x"] + kx + kr * math.cos(math.radians(aci)),
+                    0.08,
+                    durum["z"] + kz + kr * math.sin(math.radians(aci)),
+                    cam,
+                )
+                if sp:
+                    halka.extend((sp[0], sp[1]))
+            if len(halka) >= 8:
+                canvas.create_polygon(halka, fill="#29120f", outline="#6b3123")
+
+    def dongu():
+        simdi = time.time()
+        dt = max(0.001, min(0.05, simdi - zaman[0]))
+        zaman[0] = simdi
+        if not durum["bitti"]:
+            if durum["yerde"]:
+                if durum["paraşüt"]:
+                    durum["hiz"] = max(0.0, durum["hiz"] - 13.0 * dt)
+                else:
+                    durum["hiz"] = max(0.0, durum["hiz"] - 2.0 * dt)
+                durum["z"] += durum["hiz"] * dt
+                if durum["hiz"] <= 0.8:
+                    durum["hiz"] = 0.0
+                    durum["bitti"] = True
+                    durum["basari"] = True
+                    durum["mesaj"] = "MARS PISTINE GUVENLI INIS - GOREV BASARILI"
+                elif durum["z"] >= 285:
+                    durum["bitti"] = True
+                    durum["basari"] = False
+                    durum["mesaj"] = "PIST SONU ASILDI - MEKIK HASAR ALDI"
+            else:
+                hedef_pitch = 0.0
+                hedef_roll = 0.0
+                if durum["otopilot"]:
+                    mesafe_pist = max(35.0, -durum["z"])
+                    hedef_yaw = math.degrees(math.atan2(-durum["x"], max(1.0, mesafe_pist)))
+                    yaw_hatasi = aci_farki(hedef_yaw, durum["yaw"])
+                    hedef_roll = sinirla(yaw_hatasi * 0.55, -28.0, 28.0)
+                    hedef_dikey_hiz = -sinirla(
+                        durum["y"] / mesafe_pist * max(20.0, durum["hiz"]),
+                        2.0, 12.0,
+                    )
+                    hiz_orani = sinirla(durum["hiz"] / 55.0, 0.35, 1.35)
+                    gerekli_kaldirma = (yercekimi + hedef_dikey_hiz * 0.28) / (
+                        yercekimi * hiz_orani * max(0.45, math.cos(math.radians(durum["roll"])))
+                    )
+                    hedef_pitch = sinirla((gerekli_kaldirma - 0.58) / 0.035, -15.0, 16.0)
+                    if durum["y"] < 24 and -45 < durum["z"] < 80:
+                        hedef_pitch = sinirla(hedef_pitch, -4.0, 8.0)
+                else:
+                    if "w" in tuslar:
+                        hedef_pitch = 15.0
+                    elif "s" in tuslar:
+                        hedef_pitch = -15.0
+                    if "a" in tuslar:
+                        hedef_roll = -25.0
+                    elif "d" in tuslar:
+                        hedef_roll = 25.0
+
+                durum["pitch"] += (hedef_pitch - durum["pitch"]) * min(1.0, 2.8 * dt)
+                durum["roll"] += (hedef_roll - durum["roll"]) * min(1.0, 2.2 * dt)
+                durum["yaw"] = (
+                    durum["yaw"] + durum["roll"] * 0.72 * dt
+                ) % 360.0
+
+                itici = "space" in tuslar and durum["yakit"] > 0
+                durum["iticiler"] = itici
+                if itici:
+                    durum["hiz"] = min(105.0, durum["hiz"] + 4.2 * dt)
+                    durum["yakit"] = max(0.0, durum["yakit"] - 3.5 * dt)
+                else:
+                    durum["hiz"] = max(18.0, durum["hiz"] - (0.00011 * durum["hiz"] ** 2) * dt)
+
+                hiz_orani = sinirla(durum["hiz"] / 55.0, 0.25, 1.35)
+                kaldirma_orani = sinirla(0.58 + durum["pitch"] * 0.035, 0.08, 1.12)
+                durum["stall"] = (
+                    durum["hiz"] < 27.0
+                    or abs(durum["pitch"]) > 23.0
+                )
+                if durum["stall"]:
+                    kaldirma_orani *= 0.32
+                    durum["mesaj"] = "STALL - BURNU INDIRIP HIZ KAZAN"
+                elif durum["mesaj"].startswith("STALL"):
+                    durum["mesaj"] = ""
+                kaldirma = (
+                    yercekimi * kaldirma_orani * hiz_orani
+                    * max(0.35, math.cos(math.radians(durum["roll"])))
+                )
+                durum["vy"] += (kaldirma - yercekimi - durum["vy"] * 0.28) * dt
+                durum["y"] += durum["vy"] * dt
+                durum["x"] += math.sin(math.radians(durum["yaw"])) * durum["hiz"] * dt
+                durum["z"] += math.cos(math.radians(durum["yaw"])) * durum["hiz"] * dt
+
+                if durum["y"] <= 0:
+                    durum["y"] = 0.0
+                    durum["yerde"] = True
+                    pistte = abs(durum["x"]) <= 13 and -40 <= durum["z"] <= 280
+                    hizli = abs(durum["vy"]) <= 5.2
+                    duz = abs(durum["pitch"]) <= 14 and abs(durum["roll"]) <= 12
+                    if pistte and hizli and duz:
+                        durum["vy"] = 0.0
+                        durum["paraşüt"] = True
+                        durum["mesaj"] = "TEKERLEKLER PISTTE - FREN PARASUTU ACILDI"
+                    else:
+                        durum["bitti"] = True
+                        durum["basari"] = False
+                        if not pistte:
+                            durum["mesaj"] = "PIST DISI INIS - MEKIK KAYBEDILDI"
+                        elif not hizli:
+                            durum["mesaj"] = "SERT DIKEY INIS - MEKIK HASAR ALDI"
+                        else:
+                            durum["mesaj"] = "MEKIK PISTE HATALI ACIYLA TEMAS ETTI"
+
+        try:
+            paket = json.dumps({
+                "mod": "MARS_MEKIK",
+                "irtifa": round(durum["y"], 1),
+                "ileri_hiz": round(durum["hiz"], 1),
+                "dikey_hiz": round(durum["vy"], 1),
+                "pitch": round(durum["pitch"], 1),
+                "roll": round(durum["roll"], 1),
+                "yakit": round(durum["yakit"], 1),
+                "pist_mesafesi": round(max(0.0, -durum["z"]), 1),
+                "otopilot": durum["otopilot"],
+                "paraşüt": durum["paraşüt"],
+                "durum": "basarili" if durum["basari"] else ("bitti" if durum["bitti"] else "ucus"),
+            }, ensure_ascii=False)
+            sock.sendto(paket.encode("utf-8"), ("127.0.0.1", udp_port))
+        except OSError as e:
+            if not udp_hata_gosterildi[0]:
+                print(f"[UDP HATA] Mars mekik telemetrisi gonderilemedi: {e}")
+                udp_hata_gosterildi[0] = True
+
+        canvas.delete("all")
+        x, y, z = durum["x"], durum["y"], durum["z"]
+        yaw = math.radians(durum["yaw"])
+        cam = (x - math.sin(yaw) * 55, y + 22, z - math.cos(yaw) * 55)
+        canvas.create_rectangle(0, 0, GENISLIK, 255, fill="#160b12", outline="")
+        canvas.create_rectangle(0, 255, GENISLIK, 380, fill="#442016", outline="")
+        canvas.create_rectangle(0, 380, GENISLIK, YUKSEKLIK, fill="#28130e", outline="")
+        for sx, sy, sc in yildizlar:
+            canvas.create_oval(sx, sy, sx + 2, sy + 2, fill=sc, outline="")
+
+        pist_ve_yuzey_ciz(cam)
+
+        if durum["iticiler"]:
+            for taraf in (-1, 1):
+                alev = yerel_nokta(taraf * 0.48, 0.1, -6.8)
+                alev_uc = yerel_nokta(
+                    taraf * 0.48 + random.uniform(-0.25, 0.25),
+                    random.uniform(-0.1, 0.1), -10.0 - random.uniform(0, 2)
+                )
+                cizgi(alev, alev_uc, cam, "#ff9d32", random.randint(2, 4))
+
+        mekik_ciz(cam, simdi)
+
+        canvas.create_rectangle(15, 15, 410, 226, fill="#100b0b", outline="#ff7043", width=2)
+        hiz_yatay = durum["hiz"] * math.cos(math.radians(durum["pitch"]))
+        hud = (
+            "MARS DELTA MEKIK | INIS TELEMETRISI\n"
+            "--------------------------------------\n"
+            f"IRTIFA       : {durum['y']:7.1f} m\n"
+            f"ILERI HIZ    : {hiz_yatay:7.1f} m/s\n"
+            f"DIKEY HIZ    : {durum['vy']:7.1f} m/s\n"
+            f"BURUN PITCH  : {durum['pitch']:7.1f} derece\n"
+            f"YATIS ROLL   : {durum['roll']:7.1f} derece\n"
+            f"YAKIT        : %{durum['yakit']:6.1f}\n"
+            f"PIST MESAFESI: {max(0.0, -durum['z']):7.1f} m"
+        )
+        canvas.create_text(
+            25, 24, anchor="nw", text=hud,
+            fill="#a8fff1", font=("monospace", 10, "bold")
+        )
+        durum_renk = "#00e676" if durum["otopilot"] else "#ffca28"
+        canvas.create_text(
+            25, 238,
+            text=f"{'MATRIS AI' if durum['otopilot'] else 'MANUEL'} | "
+                 f"{'STALL' if durum['stall'] else ('PARASUT ACIK' if durum['paraşüt'] else 'SÜZÜLME')}",
+            fill=durum_renk, anchor="w", font=("monospace", 10, "bold")
+        )
+
+        rx, rz, radar_r = GENISLIK - 105, 105, 76
+        canvas.create_oval(
+            rx - radar_r, rz - radar_r, rx + radar_r, rz + radar_r,
+            fill="#0b1a1b", outline="#42e8dc", width=2
+        )
+        canvas.create_line(rx, rz, rx, rz - 64, fill="#f3e7ae", width=3)
+        canvas.create_oval(rx - 4, rz - 4, rx + 4, rz + 4, fill="#ff7043", outline="#ffffff")
+        rad_x = sinirla(rx - x * 1.2, rx - radar_r + 8, rx + radar_r - 8)
+        rad_z = sinirla(rz + (z + 40) * 0.045, rz - radar_r + 8, rz + radar_r - 8)
+        canvas.create_oval(rad_x - 5, rad_z - 5, rad_x + 5, rad_z + 5, fill="#00ff99", outline="#ffffff")
+        canvas.create_text(rx, rz + 91, text="PIST YAKLASMA RADARI", fill="#42e8dc", font=("monospace", 8, "bold"))
+        canvas.create_text(rx, rz - 91, text=f"X {x:+.0f} | Z {z:.0f}", fill="#d4fff8", font=("monospace", 8))
+
+        canvas.create_text(
+            GENISLIK / 2, YUKSEKLIK - 20,
+            text="[W/S] BURUN  [A/D] YATIS  [SPACE] ITICI  [P] FREN PARASUTU  [O] MATRİS AI  [R] SIFIRLA",
+            fill="#ffe0b2", font=("monospace", 9, "bold")
+        )
+        if durum["mesaj"]:
+            renk = "#00e676" if durum["basari"] else "#ffcc80"
+            canvas.create_rectangle(230, 320, GENISLIK - 230, 385, fill="#100b0b", outline=renk, width=2)
+            canvas.create_text(
+                GENISLIK / 2, 352, text=durum["mesaj"],
+                fill=renk, font=("monospace", 13, "bold")
+            )
+        root.after(16, dongu)
+
+    try:
+        dongu()
+        root.mainloop()
+    finally:
+        sock.close()
+    return True

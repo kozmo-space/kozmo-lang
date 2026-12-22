@@ -104,6 +104,7 @@ class KozmoRuntime:
             "cizgi_3d": self.fn_cizgi_3d,
             "mars_inis_gorevi": self.fn_mars_inis_gorevi,
             "mars_ucus_gorevi": self.fn_mars_ucus_gorevi,
+            "mars_mekik_gorevi": self.fn_mars_mekik_gorevi,
             "siber_arena_gorevi": self.fn_siber_arena_gorevi,
         }
 
@@ -185,6 +186,10 @@ class KozmoRuntime:
     def fn_mars_ucus_gorevi(self, baslangic_irtifa=40.0, yercekimi=3.72, batarya=100.0, udp_port=5005):
         from kozmo_3d_motor import baslat_mars_ucus
         return baslat_mars_ucus(baslangic_irtifa, yercekimi, batarya, udp_port)
+
+    def fn_mars_mekik_gorevi(self, baslangic_irtifa=180.0, yercekimi=3.72, yakit=100.0, udp_port=5005):
+        from kozmo_3d_motor import baslat_mars_mekik
+        return baslat_mars_mekik(baslangic_irtifa, yercekimi, yakit, udp_port)
 
     def fn_siber_arena_gorevi(self, zorluk=1, udp_port=5005):
         from kozmo_3d_motor import baslat_siber_arena
@@ -534,7 +539,7 @@ def exe_yap(dosya_yolu):
         "pencere_ac", "ekran_temizle", "daire_ciz", "cizgi_ciz",
         "yazi_ciz", "ekran_guncelle", "projeksiyon_3d",
         "cizgi_3d", "mars_inis_gorevi", "mars_ucus_gorevi",
-        "siber_arena_gorevi",
+        "mars_mekik_gorevi", "siber_arena_gorevi",
     }
     tokenlar = lexer(kullanici_kodu)
     grafik_kullaniliyor = any(

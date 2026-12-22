@@ -112,6 +112,15 @@ KozmoLang artık harici hiçbir kütüphane gerektirmeden çalışan yerleşik b
 python3 kozmo.py ornekler/mars_3d.kozmo
 ```
 
+### 🛬 Mars Uzay Mekiği Süzülerek İniş
+
+`mars_mekik_gorevi(irtifa, yercekimi, yakit, udp_port)` Delta kanatlı Mars mekiğiyle yüksek hızlı süzülme, aerodinamik pitch/roll kontrolü, uzun pist yaklaşması ve fren paraşütü inişini başlatır. `[W/S]` burun açısını, `[A/D]` yatışı kontrol eder; `[SPACE]` manevra iticilerini, `[P]` fren paraşütünü kurmayı/açmayı ve `[O]` Matris AI otopilotunu yönetir. `[R]` görevi sıfırlar. Görev, `MARS_MEKIK` JSON telemetrisini UDP ile gönderir.
+
+```bash
+python3 kozmo.py ornekler/mars_mekik_3d.kozmo
+python3 kozmo.py paketle ornekler/mars_mekik_3d.kozmo
+```
+
 ### 🛸 Mars 2 Atmosferinde Uçuş ve Keşif
 
 `mars_ucus_gorevi(irtifa, yercekimi, batarya, udp_port)` Ingenuity benzeri eşeksenli rotorcraft uçuşunu, 3D bilimsel hedefleri ve canlı UDP telemetrisini başlatır. `[W/S]` pitch, `[A/D]` roll, `[Q/E]` yaw kontrolüdür; `[SPACE/SHIFT]` rotor gücünü ayarlar, `[O]` Matris AI otopilotunu açıp kapatır ve `[R]` görevi sıfırlar.
