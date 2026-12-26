@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kutsal USB: Yüce Mahkeme</title>
+<style>
+body{margin:0;background:#140c08;color:#f3e3c3;font:14px Georgia,serif;display:grid;place-items:center;min-height:100vh}
+canvas{width:min(100vw,177vh);aspect-ratio:16/9;display:block}
+#bar{position:fixed;right:8px;top:8px;display:flex;gap:6px;align-items:center}
+button{font:inherit;background:#6b3a1d;color:#fff;border:1px solid #d9a441;border-radius:4px;padding:5px 9px;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="out" width="1280" height="720"></canvas>
+<div id="bar"><span id="st"></span><button id="re">Sesli tekrar oynat</button><button id="dl" hidden>İndir</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,W=1280,H=720,out=document.getElementById('out'),g=out.getContext('2d');
+const st=document.getElementById('st'),dl=document.getElementById('dl');
+const R=new T.WebGLRenderer({antialias:true});R.setSize(W,H,false);R.shadowMap.enabled=true;
+const S=new T.Scene();S.background=new T.Color(0x1b100b);
+const cam=new T.PerspectiveCamera(42,W/H,.1,100);
+const V=(x,y,z)=>new T.Vector3(x,y,z);
+const M=(color,o={})=>new T.MeshStandardMaterial({color,roughness:.6,...o});
+function mesh(geo,mat,x=0,y=0,z=0,p=S){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+const box=(w,h,d,mat,x,y,z,p)=>mesh(new T.BoxGeometry(w,h,d),mat,x,y,z,p);
+const ball=(r,mat,x,y,z,p)=>mesh(new T.SphereGeometry(r,16,12),mat,x,y,z,p);
+function wood(base,rx=1,ry=1){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+ x.fillStyle=base;x.fillRect(0,0,256,256);
+ for(let i=0;i<90;i++){x.strokeStyle=`rgba(30,10,0,${Math.random()*.35})`;x.lineWidth=1+Math.random()*3;x.beginPath();const a=Math.random()*256;x.moveTo(a,0);x.bezierCurveTo(a+12,80,a-12,170,a,256);x.stroke()}
+ x.fillStyle='#2a1408';for(let i=0;i<256;i+=64)x.fillRect(i,0,2,256);
+ const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);return M(0xffffff,{map:t})}
+const dark=wood('#6e3b1c',2,1),mid=wood('#935a2c'),black=M(0x111111),white=M(0xf4f1e8),metal=M(0xc4cbd2,{metalness:.7,roughness:.3});
+
+// salon
+box(24,.2,18,wood('#80502a',6,5),0,-.1,0);box(24,11,.3,wood('#4a2614',8,1),0,5.4,-7);
+for(const x of[-9,-5,5,9]){box(.8,10,.5,dark,x,5,-6.7)}
+box(5.6,2.4,1.5,dark,0,1.2,-3);box(6,.25,1.9,mid,0,2.5,-3);
+box(2.6,1.5,.3,dark,-4,.75,1.4);box(2.8,.18,.5,mid,-4,1.55,1.4);
+S.add(new T.HemisphereLight(0xffe8c8,0x201008,.55));
+function spot(x,y,z,tx,tz,i,c){const l=new T.SpotLight(c,i,30,.5,.5);l.position.set(x,y,z);l.target.position.set(tx,1,tz);l.castShadow=true;S.add(l,l.target)}
+spot(0,10,2,0,-3,1,0xffdfa8);spot(-8,9,5,-4,0,1.1,0xfff2dd);spot(7,9,5,2,0,.9,0xbcd0ff);
+
+function arm(p,x,y,pts){const a=new T.Group();a.position.set(x,y,0);p.add(a);
+ const c=new T.CatmullRomCurve3(pts.map(v=>V(...v)));mesh(new T.TubeGeometry(c,20,.08,8),black,0,0,0,a);
+ ball(.17,white,...pts[pts.length-1],a);return a}
+function usb(color,o={}){const r=new T.Group();S.add(r);const b=new T.Group();b.position.y=o.legs?.8:0;r.add(b);
+ box(1.5,2.3,.7,M(color,o.m||{}),0,1.15,0,b);
+ const lid=new T.Group();lid.position.set(0,2.32,-.25);b.add(lid);
+ box(1,.75,.5,metal,0,.38,.25,lid);for(const x of[-.22,.22])box(.2,.2,.02,black,x,.48,.51,lid);
+ const eyes=[-.33,.33].map(x=>{const e=ball(.23,white,x,1.65,.36,b);ball(.1,black,0,0,.19,e);return e});
+ const brow=[-1,1].map(s=>{const m=box(.42,.09,.08,black,s*.33,1.98,.45,b);m.rotation.z=s*(o.brow||0);return m});
+ const mouth=box(.55,.1,.06,black,0,1.08,.37,b);
+ const L=arm(b,-.75,1.2,[[0,0,0],[-.5,-.1,.1],[-.7,-.7,.3]]),Rr=arm(b,.75,1.2,[[0,0,0],[.5,.1,.2],[.8,-.3,.6]]);
+ const legs=o.legs?[-.38,.38].map(x=>{const l=new T.Group();l.position.set(x,.85,0);r.add(l);box(.14,.8,.14,black,0,-.4,0,l);box(.35,.14,.55,black,0,-.8,.12,l);return l}):[];
+ return{r,b,lid,eyes,brow,mouth,L,R:Rr,legs}}
+
+const judge=usb(0x8f9aa6,{m:{metalness:.75,roughness:.3},brow:.15});judge.r.position.set(0,2.1,-3.9);
+for(let i=0;i<9;i++)ball(.24,white,-.8+i*.2,2.27+Math.sin(i/8*Math.PI)*.12,.32,judge.b);
+for(const s of[-1,1])for(let i=0;i<5;i++)ball(.27,white,s*.86,2.1-i*.33,.1,judge.b);
+const gavel=new T.Group();gavel.position.set(1.7,3.35,-2.6);S.add(gavel);
+box(.14,.14,1,mid,0,0,0,gavel);mesh(new T.CylinderGeometry(.24,.24,.7,16),dark,0,0,.55,gavel);
+box(.8,.15,.8,dark,1.7,2.7,-1.75);
+judge.R.visible=false;arm(judge.b,.75,1.2,[[0,0,0],[.6,0,.6],[.95,.05,1.25]]);
+
+const def=usb(0x2477d6,{legs:true,brow:-.35});def.r.position.set(-4,0,0);def.r.rotation.y=.45;
+const led=ball(.15,M(0xff2222,{emissive:0xff0000}),0,.55,.38,def.b);
+const glow=new T.PointLight(0xff0000,1,3);glow.position.set(0,.55,.7);def.b.add(glow);
+const sweat=[...Array(8)].map(()=>ball(.08,M(0x8fdcff,{emissive:0x2277aa}),0,0,0,def.b));
+
+const pro=usb(0x8b1e2d,{legs:true,brow:.45});
+const paper=box(.9,1.15,.05,white,-.75,-.6,.4,pro.L);
+for(let i=0;i<5;i++)box(.65,.06,.02,i==2?M(0xd01010):black,0,.38-i*.18,.04,paper);
+
+// senaryo: [konuşan, ad, replik, kamera, hedef]
+const P=[[2.6,3,3.4],[1.2,2.3,.4]];
+const SC=[
+ [pro,'Sorgucu USB','Sayın Yargıç! Bu USB’nin içi korsan oyun dolu!',[0,5,11.5],[-.4,2.4,-1]],
+ [def,'Sanık USB','İftira! Ben sadece ödev taşıyorum!',[-1.8,2.8,5.6],[-4,2.1,0]],
+ [pro,'Sorgucu USB','Yalan! 85 GB ödev klasörü mü olur?!',P[0],P[1]],
+ [def,'Sanık USB','Sistem dosyası onlar hakim bey, açmayın!',[-2.7,2.6,4.8],[-4,2.2,0]],
+ [pro,'Sorgucu USB','Virüs taraması temiz çıktı, yakalandın!',[-.8,3.2,7.8],[-1.7,2,.2]],
+ [judge,'Yargıç USB','Sessizlik! Hızlı Biçimlendirme (Format) cezası!',[.7,4.5,4.6],[.3,4,-3.6]]];
+
+let ac,dest,rec,t0,url,name,raf,hit,beep;
+function tone(f,d,type,v,f2){if(!ac||ac.state!='running')return;const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);if(f2)o.frequency.exponentialRampToValueAtTime(f2,n+d);a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(a);a.connect(ac.destination);a.connect(dest);o.start(n);o.stop(n+d)}
+const HITS=[25.5,26.2,26.9];
+
+function frame(){
+ const t=Math.min(30,(performance.now()-t0)/1000),i=Math.min(5,t/5|0),[who,nm,line,cp,ct]=SC[i],u=t-i*5;
+ const talk=u>.25&&u<3.2;
+ for(const c of[judge,def,pro]){const on=c===who&&talk;
+  c.mouth.scale.y=on?1+Math.abs(Math.sin(t*18))*3.5:1;
+  c.b.scale.y=1+(on?Math.sin(t*18)*.025:Math.sin(t*2)*.008)}
+ def.lid.rotation.x=who===def&&talk?-Math.abs(Math.sin(t*11))*.8:0;
+ const scared=i==3||i==4||i==5,panic=i==4;
+ def.r.position.x=-4+(scared?Math.sin(t*55)*(i==3?.07:.04):0);
+ sweat.forEach((s,k)=>{s.visible=scared;const q=(t*1.3+k/8)%1;s.position.set((k%2?1:-1)*(.8+q*.35),2.2-q*1.4,.4)});
+ const blink=Math.sin(t*(panic?40:7))>0,col=i==1?0xffcc00:0xff1111;
+ led.material.color.setHex(col);led.material.emissive.setHex(blink?col:0x220000);glow.color.setHex(col);glow.intensity=blink?(panic?4:1.2):0;
+ led.scale.setScalar(panic&&blink?1.6:1);
+ // sorgucu volta atar
+ const walk=i==0||i==2,x=.6+(walk?Math.sin(t*1.6)*.9:i==4?-.9:0);
+ pro.r.position.set(x,walk?Math.abs(Math.sin(t*6))*.08:0,.3);pro.r.rotation.y=-.6;
+ pro.legs.forEach((l,k)=>l.rotation.x=walk?Math.sin(t*6+k*Math.PI)*.5:0);
+ pro.R.rotation.set(0,(i==2||i==0)?.4:0,i==2?Math.sin(t*14)*.35:0);
+ paper.visible=i==4;pro.L.rotation.z=i==4?-1.1:0;
+ def.eyes.forEach(e=>e.scale.setScalar(scared?1.3:1));
+ // tokmak
+ let ang=-.35,shake=0;
+ if(i==5){for(const h of HITS){const d=t-h;if(d>-.45&&d<0)ang=-.35-Math.sin((d+.45)/.45*Math.PI/2)*1.1+(d>-.1?(d+.1)*14.5:0);if(d>=0&&d<.3){ang=.1;shake=(.3-d)*.8}}
+  if(hit<HITS.length&&t>=HITS[hit]){hit++;tone(160,.35,'square',.5,40);tone(900,.06,'sawtooth',.3,100)}}
+ gavel.rotation.x=ang;
+ if(panic)shake=.05;if(i==3)shake=.02;
+ if(talk&&t-beep>.09){beep=t;const base=who===judge?130:who===def?520:300;tone(base*(1+Math.random()*.6),.07,'square',.09)}
+ cam.position.set(...cp);cam.position.z-=u*.08;
+ cam.position.x+=(Math.random()-.5)*shake;cam.position.y+=(Math.random()-.5)*shake;
+ cam.lookAt(...ct);R.render(S,cam);g.drawImage(R.domElement,0,0);
+ // altyazı
+ g.textAlign='center';g.textBaseline='middle';
+ g.fillStyle='rgba(20,8,3,.85)';g.fillRect(90,590,1100,108);
+ g.fillStyle='#ffc94a';g.font='bold 24px Georgia';g.fillText(nm,640,618);
+ const shown=line.slice(0,Math.floor(u*22));g.fillStyle='#fff';let fs=36;g.font=`bold ${fs}px Georgia`;
+ while(g.measureText(line).width>1060)g.font=`bold ${--fs}px Georgia`;g.fillText(shown,640,664);
+ g.fillStyle='#ffc94a';g.font='italic bold 28px Georgia';g.textAlign='left';g.fillText('Kutsal USB: Yüce Mahkeme',28,36);
+ if(t>27.2){g.save();g.translate(640,330);g.rotate(-.18);const k=Math.max(1,3-(t-27.2)*8);g.scale(k,k);g.strokeStyle=g.fillStyle='#ff2a2a';g.lineWidth=10;g.strokeRect(-260,-70,520,140);g.textAlign='center';g.font='bold 90px Impact,sans-serif';g.fillText('FORMAT!',0,4);g.restore()}
+ if(t<30)raf=requestAnimationFrame(frame);else{st.textContent='Bitti';if(rec&&rec.state!='inactive')rec.stop()}
+}
+function download(){const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove()}
+
+async function start(){
+ cancelAnimationFrame(raf);if(rec&&rec.state!='inactive'){rec.onstop=null;rec.stop()}
+ dl.hidden=true;hit=0;beep=0;
+ try{ac=ac||new AudioContext();dest=dest||ac.createMediaStreamDestination();
+  await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,300))])}catch(e){}
+ const sound=ac&&ac.state=='running';
+ try{const stream=out.captureStream(60);
+  if(sound)dest.stream.getAudioTracks().forEach(a=>stream.addTrack(a));
+  const type=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+  const chunks=[];rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6});
+  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  rec.onstop=()=>{if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(new Blob(chunks,{type}));name='kutsal-usb-yuce-mahkeme.'+(type.includes('mp4')?'mp4':'webm');dl.hidden=false;download()};
+  t0=performance.now();frame();rec.start(1000);
+  st.textContent=sound?'Sesli kayıt':'Sessiz kayıt (tarayıcı sesi engelledi)';
+ }catch(e){rec=null;t0=performance.now();frame();st.textContent='Bu tarayıcı video kaydını desteklemiyor'}
+}
+document.getElementById('re').onclick=start;dl.onclick=download;
+start();
+</script>
+</body>
+</html>
